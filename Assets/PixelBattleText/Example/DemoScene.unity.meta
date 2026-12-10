@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 43e0a00e7f1e6f54084ac57a901c78ea
+DefaultImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 189358
+  packageName: PixelBattleText
+  packageVersion: 1.0
+  assetPath: Assets/PixelBattleText/Example/DemoScene.unity
+  uploadId: 419684
