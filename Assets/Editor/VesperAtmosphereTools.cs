@@ -15,6 +15,8 @@ public static class VesperAtmosphereTools
     // Шляхи
     // ------------------------------------------------------------------
     private const string ProfilePath = "Assets/Settings/VesperHorrorVolume.asset";
+    private const string CultProfilePath = "Assets/Settings/VesperCultPathVolume.asset";
+    private const string MadnessProfilePath = "Assets/Settings/VesperMadnessPathVolume.asset";
     private const string AudioPrefabFolder = "Assets/Prefabs/Audio";
     private const string AudioPrefabPath = AudioPrefabFolder + "/AudioManager.prefab";
     private const string PlayerTag = "Player";
@@ -222,6 +224,134 @@ public static class VesperAtmosphereTools
         GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, AudioPrefabPath);
         Object.DestroyImmediate(root);
         return saved;
+    }
+
+    // ==================================================================
+    // Для інших інструментів (Vesper → Build Levels, Vesper → Story)
+    // ==================================================================
+
+    // Точкове 2D-світло (свічка, вікно). flicker — додати мерехтіння (LightFlicker)
+    public static Light2D CreatePointLight(Transform parent, string name, Vector3 position, Color color,
+                                           float outerRadius, float intensity, bool flicker)
+    {
+        GameObject go = new GameObject(name);
+        Undo.RegisterCreatedObjectUndo(go, "Vesper: " + name);
+        if (parent != null) go.transform.SetParent(parent, false);
+        go.transform.position = position;
+
+        Light2D light = go.AddComponent<Light2D>();
+        SerializedObject so = new SerializedObject(light);
+        SetInt(so, "m_LightType", LightTypePoint);
+        SetFloat(so, "m_Intensity", intensity);
+        SetFloat(so, "m_PointLightInnerRadius", Mathf.Min(0.5f, outerRadius * 0.2f));
+        SetFloat(so, "m_PointLightOuterRadius", outerRadius);
+        SetFloat(so, "m_PointLightInnerAngle", 360f);
+        SetFloat(so, "m_PointLightOuterAngle", 360f);
+        SerializedProperty colorProp = so.FindProperty("m_Color");
+        if (colorProp != null) colorProp.colorValue = color;
+
+        // Світити на ті самі шари, що й глобальне світло
+        Light2D global = FindGlobalLight();
+        if (global != null)
+        {
+            SerializedProperty layers = new SerializedObject(global).FindProperty("m_ApplyToSortingLayers");
+            if (layers != null) so.CopyFromSerializedProperty(layers);
+        }
+        so.ApplyModifiedProperties();
+
+        if (flicker) go.AddComponent<LightFlicker>();
+        return light;
+    }
+
+    // Два глобальні Volume для спотворення сприйняття (шлях культу і шлях божевілля).
+    // Їхню вагу (weight) змінює StoryDirector під час гри.
+    public static void CreateDistortionVolumes(StoryDirector director)
+    {
+        if (director == null) return;
+        Undo.RecordObject(director, "Vesper: distortion volumes");
+        director.cultVolume = CreatePathVolume(director.transform, "Volume_CultPath", CultProfilePath, true);
+        director.madnessVolume = CreatePathVolume(director.transform, "Volume_MadnessPath", MadnessProfilePath, false);
+        EditorUtility.SetDirty(director);
+    }
+
+    private static Volume CreatePathVolume(Transform parent, string name, string profilePath, bool cult)
+    {
+        VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
+        if (profile == null)
+        {
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, profilePath);
+        }
+        if (cult) AddCultOverrides(profile);
+        else AddMadnessOverrides(profile);
+
+        Transform existing = parent.Find(name);
+        GameObject go = existing != null ? existing.gameObject : new GameObject(name);
+        if (existing == null)
+        {
+            Undo.RegisterCreatedObjectUndo(go, "Vesper: " + name);
+            go.transform.SetParent(parent, false);
+        }
+
+        Volume volume = go.GetComponent<Volume>();
+        if (volume == null) volume = go.AddComponent<Volume>();
+        volume.isGlobal = true;
+        volume.priority = 1f;
+        volume.weight = 0f;
+        volume.sharedProfile = profile;
+        EditorUtility.SetDirty(volume);
+        return volume;
+    }
+
+    // Шлях культу: бліде тепле «святе» світло, кольори вицвітають, яскраве світіння
+    private static void AddCultOverrides(VolumeProfile profile)
+    {
+        ColorAdjustments color = GetOrAdd<ColorAdjustments>(profile);
+        color.postExposure.Override(0.35f);
+        color.contrast.Override(-15f);
+        color.saturation.Override(-55f);
+        color.colorFilter.Override(new Color(1f, 0.95f, 0.82f, 1f));
+        EditorUtility.SetDirty(color);
+
+        Bloom bloom = GetOrAdd<Bloom>(profile);
+        bloom.threshold.Override(0.7f);
+        bloom.intensity.Override(1.2f);
+        bloom.tint.Override(new Color(1f, 0.9f, 0.7f, 1f));
+        EditorUtility.SetDirty(bloom);
+
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
+    }
+
+    // Шлях божевілля: червоні різкі кольори, «двоїться» по краях, екран вигинається
+    private static void AddMadnessOverrides(VolumeProfile profile)
+    {
+        ColorAdjustments color = GetOrAdd<ColorAdjustments>(profile);
+        color.contrast.Override(35f);
+        color.saturation.Override(25f);
+        color.colorFilter.Override(new Color(1f, 0.55f, 0.5f, 1f));
+        EditorUtility.SetDirty(color);
+
+        ChromaticAberration aberration = GetOrAdd<ChromaticAberration>(profile);
+        aberration.intensity.Override(0.7f);
+        EditorUtility.SetDirty(aberration);
+
+        LensDistortion lens = GetOrAdd<LensDistortion>(profile);
+        lens.intensity.Override(-0.3f);
+        EditorUtility.SetDirty(lens);
+
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
+    }
+
+    private static T GetOrAdd<T>(VolumeProfile profile) where T : VolumeComponent
+    {
+        if (!profile.TryGet(out T component))
+        {
+            component = profile.Add<T>(false);
+            AddSubAsset(component, profile);
+        }
+        return component;
     }
 
     // ==================================================================

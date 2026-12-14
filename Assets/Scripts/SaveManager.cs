@@ -36,11 +36,15 @@ public class SaveManager : MonoBehaviour
     // і не перезаписувати збереження.
     public bool RestoredFromSave { get; private set; }
 
+    // Подія "ворога вбито" (true — це глава культу). Її слухає StoryDirector (думки Каїна)
+    public static event System.Action<bool> OnEnemyKilled;
+
     // Статичні поля не очищаються самі (вимкнено перезавантаження домену), очищаємо вручну.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         Instance = null;
+        OnEnemyKilled = null;
     }
 
     private void Awake()
@@ -91,7 +95,8 @@ public class SaveManager : MonoBehaviour
             activatedObjectIDs = new List<string>(activatedIDs),
             knownEnemyIDs = new List<string>(knownEnemyIDs),
             killedEnemyIDs = new List<string>(killedEnemyIDs),
-            cultLeaderKilled = cultLeaderKilled
+            cultLeaderKilled = cultLeaderKilled,
+            flashlightCharge = GetFlashlightCharge()
         };
         return saveData;
     }
@@ -120,6 +125,8 @@ public class SaveManager : MonoBehaviour
         {
             cultLeaderKilled = true;
         }
+
+        OnEnemyKilled?.Invoke(isCultLeader);
 
         Debug.Log("Вбито ворога " + enemyID + ". Усього вбито: " + killedEnemies + " з " + totalEnemies + " (" + KillPercent.ToString("0") + "%).");
     }
@@ -173,6 +180,14 @@ public class SaveManager : MonoBehaviour
         return activatedIDs.Contains(objectID);
     }
 
+    // Заряд ліхтаря гравця (-1, якщо ліхтаря немає)
+    private float GetFlashlightCharge()
+    {
+        if (playerTransform == null) return -1f;
+        PlayerFlashlight flashlight = playerTransform.GetComponent<PlayerFlashlight>();
+        return flashlight != null ? flashlight.Charge : -1f;
+    }
+
     private void FindPlayerIfNeeded()
     {
         if (playerTransform != null) return;
@@ -206,6 +221,12 @@ public class SaveManager : MonoBehaviour
         killedEnemies = killedEnemyIDs.Count;
         totalEnemies = knownEnemyIDs.Count;
         UpdateFaith();
+
+        if (saveData.flashlightCharge >= 0f && playerTransform != null)
+        {
+            PlayerFlashlight flashlight = playerTransform.GetComponent<PlayerFlashlight>();
+            if (flashlight != null) flashlight.Charge = saveData.flashlightCharge;
+        }
 
         if (saveData.hasPlayerPosition && playerTransform != null)
         {

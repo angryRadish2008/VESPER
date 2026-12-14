@@ -27,6 +27,13 @@ public class SpumEnemyVisuals : MonoBehaviour
 
     private void Awake()
     {
+        // Аніматор не вказано (наприклад, компонент на префабі ворога) — шукаємо його всередині ворога
+        if (spumAnimator == null)
+        {
+            EnemyAi owner = enemy != null ? enemy : GetComponentInParent<EnemyAi>();
+            if (owner != null) spumAnimator = owner.GetComponentInChildren<Animator>(true);
+        }
+
         if (visualRoot == null && spumAnimator != null)
         {
             visualRoot = spumAnimator.transform;

@@ -187,13 +187,19 @@ public abstract class Interactable : MonoBehaviour
     // Тому у предметів мають бути різні імена (Ctrl+D у Unity сам додає (1), (2)...).
     private string BuildAutoID()
     {
-        string path = transform.name;
-        Transform parent = transform.parent;
+        return BuildAutoID(transform);
+    }
+
+    // Те саме для будь-якого об'єкта (використовує й ThoughtTrigger)
+    public static string BuildAutoID(Transform target)
+    {
+        string path = target.name;
+        Transform parent = target.parent;
         while (parent != null)
         {
             path = parent.name + "/" + path;
             parent = parent.parent;
         }
-        return gameObject.scene.name + "/" + path;
+        return target.gameObject.scene.name + "/" + path;
     }
 }

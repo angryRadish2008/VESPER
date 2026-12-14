@@ -40,7 +40,7 @@ public static class VesperUIBuilder
         "WASD / стрілки — рух\n" +
         "Ctrl або C — красться (тихіше)\n" +
         "E — убити ворога зі спини / сховатися / взаємодіяти\n" +
-        "F — ліхтар\n" +
+        "F — ліхтар (батарейка сідає — шукай нові)\n" +
         "F5 — швидке збереження\n" +
         "Esc — пауза / назад";
     private const string TxtPauseTitle = "Пауза";
@@ -57,6 +57,7 @@ public static class VesperUIBuilder
     private const string TxtGameOverNew = "ВИ ЗАГИНУЛИ";
     private const string TxtPromptDefault = "[E] Взаємодіяти";
     private const string TxtNoteClose = "Закрити";
+    private const string TxtBattery = "Ліхтар: 100%";
 
     // ------------------------------------------------------------------
     // Імена об'єктів сцени (угода саме цієї сцени MainMenu)
@@ -96,7 +97,15 @@ public static class VesperUIBuilder
     private static readonly Color PaperColor = new Color(0.85f, 0.8f, 0.68f, 1f);
     private static readonly Color InkColor = new Color(0.15f, 0.1f, 0.05f, 1f);
     private static readonly Vector2 PromptSize = new Vector2(900f, 70f);
-    private static readonly Vector2 MessageSize = new Vector2(1200f, 70f);
+    private static readonly Vector2 MessageSize = new Vector2(1400f, 130f);
+    // Думки Каїна — вгорі по центру
+    private static readonly Vector2 ThoughtSize = new Vector2(1500f, 170f);
+    private const float ThoughtOffsetTop = 110f;
+    private const float ThoughtFontSize = 38f;
+    private static readonly Color ThoughtColor = new Color(0.86f, 0.84f, 0.8f, 1f);
+    // Заряд ліхтаря — лівий верхній кут
+    private static readonly Vector2 BatteryTextSize = new Vector2(420f, 60f);
+    private static readonly Vector2 BatteryTextOffset = new Vector2(40f, -40f);
     private static readonly Vector2 PaperSize = new Vector2(1000f, 800f);
     private const float PromptOffsetY = 120f;
     private const float MessageOffsetY = 210f;
@@ -266,6 +275,28 @@ public static class VesperUIBuilder
         AnchorBottomCenter((RectTransform)message.transform, MessageSize, MessageOffsetY);
         message.color = MessageColor;
         prompt.messageText = message;
+
+        // Думки Каїна й репліки персонажів — вгорі по центру
+        TextMeshProUGUI thought = CreateLabel("ThoughtText", root.transform, "", ThoughtFontSize,
+            TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(thought.GetComponent<LayoutElement>());
+        RectTransform thoughtRect = (RectTransform)thought.transform;
+        thoughtRect.anchorMin = thoughtRect.anchorMax = thoughtRect.pivot = new Vector2(0.5f, 1f);
+        thoughtRect.sizeDelta = ThoughtSize;
+        thoughtRect.anchoredPosition = new Vector2(0f, -ThoughtOffsetTop);
+        thought.color = ThoughtColor;
+        prompt.thoughtText = thought;
+
+        // Заряд ліхтаря — лівий верхній кут
+        TextMeshProUGUI battery = CreateLabel("BatteryText", root.transform, TxtBattery, LabelFontSize,
+            TextAlignmentOptions.Left, font, 0f, 0f);
+        Object.DestroyImmediate(battery.GetComponent<LayoutElement>());
+        RectTransform batteryRect = (RectTransform)battery.transform;
+        batteryRect.anchorMin = batteryRect.anchorMax = batteryRect.pivot = new Vector2(0f, 1f);
+        batteryRect.sizeDelta = BatteryTextSize;
+        batteryRect.anchoredPosition = BatteryTextOffset;
+        BatteryHUD hud = root.AddComponent<BatteryHUD>();
+        hud.chargeText = battery;
 
         // Панель записки
         GameObject notePanel = CreateFullScreenPanel("NotePanel", root.transform, NoteDimColor);
@@ -799,6 +830,16 @@ public static class VesperUIBuilder
             || AssetDatabase.LoadAssetAtPath<GameObject>(InteractionPrefabPath) == null)
         {
             CreateMenuPrefabs();
+            return;
+        }
+
+        // Старий префаб InteractionUI (без думок Каїна і заряду ліхтаря) — перебудовуємо
+        GameObject interaction = AssetDatabase.LoadAssetAtPath<GameObject>(InteractionPrefabPath);
+        if (interaction.GetComponent<BatteryHUD>() == null)
+        {
+            BuildInteractionPrefab(LoadFont());
+            AssetDatabase.SaveAssets();
+            Debug.Log("Префаб InteractionUI оновлено: додано думки Каїна і заряд ліхтаря.");
         }
     }
 

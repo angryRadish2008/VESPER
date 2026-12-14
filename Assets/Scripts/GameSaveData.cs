@@ -30,4 +30,7 @@ public class GameSaveData
 
     // ID активованих об'єктів (перемикачі, ключі, записки тощо)
     public List<string> activatedObjectIDs = new List<string>();
+
+    // Заряд батарейки ліхтаря (0–100). -1 — ще не зберігався (ліхтар почне з повним зарядом)
+    public float flashlightCharge = -1f;
 }

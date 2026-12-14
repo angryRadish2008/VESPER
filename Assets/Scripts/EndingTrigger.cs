@@ -22,8 +22,10 @@ public class EndingTrigger : MonoBehaviour
     [Tooltip("Чекати натискання клавіші в тригері, а не запускати одразу")]
     public bool requireInteract = false;
     public KeyCode interactKey = KeyCode.E;
-    [Tooltip("Підказка (необов'язково), показується, коли гравець у тригері")]
+    [Tooltip("Свій об'єкт підказки (необов'язково). Порожньо — підказка внизу екрана (InteractionPromptUI)")]
     public GameObject promptUI;
+    [Tooltip("Текст підказки внизу екрана")]
+    public string promptText = "Підійти до вівтаря";
 
     private bool playerInRange;
     private bool isEnding;
@@ -53,9 +55,10 @@ public class EndingTrigger : MonoBehaviour
     {
         if (GameplayInput.Blocked || isEnding) return;
 
-        if (triggerOnEnter && requireInteract && playerInRange && Input.GetKeyDown(interactKey))
+        if (triggerOnEnter && requireInteract && playerInRange)
         {
-            StartEnding();
+            if (promptUI == null) InteractionPromptUI.ShowPrompt(this, interactKey, promptText);
+            if (Input.GetKeyDown(interactKey)) StartEnding();
         }
     }
 
@@ -79,6 +82,7 @@ public class EndingTrigger : MonoBehaviour
         if (!other.CompareTag("Player")) return;
         playerInRange = false;
         if (promptUI != null) promptUI.SetActive(false);
+        InteractionPromptUI.HidePrompt(this);
     }
 
     private void OnLeaderDied()
@@ -106,6 +110,7 @@ public class EndingTrigger : MonoBehaviour
 
         isEnding = true;
         if (promptUI != null) promptUI.SetActive(false);
+        InteractionPromptUI.HidePrompt(this);
 
         GameSaveData progress = null;
         if (SaveManager.Instance != null)

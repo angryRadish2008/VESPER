@@ -28,7 +28,12 @@ public class EnemyAi : MonoBehaviour
     public float chaseSpeed = 3f;
     [Tooltip("Швидкість повороту (градусів за секунду). Конус зору повертається разом із ворогом.")]
     public float turnSpeed = 540f;
+    [Tooltip("Скільки секунд ворог стоїть на кожній точці патруля (0 — не зупиняється)")]
+    public float waypointWaitTime = 0f;
+    [Tooltip("Куди ворог дивиться на старті, наприклад (0, -1) — вниз. (0, 0) — як повернутий конус зору в сцені")]
+    public Vector2 startFacing = Vector2.zero;
     private int currentWaypointIndex = 0;
+    private float waypointWaitTimer = 0f;
 
     [Header("Виявлення")]
     [Tooltip("Шари, через які ворог НЕ бачить (стіни)")]
@@ -37,7 +42,9 @@ public class EnemyAi : MonoBehaviour
     [FormerlySerializedAs("requiredDetectionTime")]
     public float reactionTime = 1.0f;
     [Tooltip("Додаткові секунди реакції при FaithLevel = 100 (шлях культу). 0 — вимкнено")]
-    public float extraReactionAtFullFaith = 0f;
+    public float extraReactionAtFullFaith = 0.5f;
+    [Tooltip("Не помічає гравця і не нападає (глава культу чекає на Каїна). Убити його можна лише зі спини")]
+    public bool passive = false;
     public float detectionTimer = 0f;
     [Tooltip("На якій відстані ворог губить гравця під час погоні")]
     public float loseSightDistance = 5f;
@@ -113,6 +120,10 @@ public class EnemyAi : MonoBehaviour
             // Початковий напрямок — туди, куди дивиться конус у сцені
             FacingDirection = fieldOfView.GetInitialLookDirection();
         }
+        if (startFacing.sqrMagnitude > 0.0001f)
+        {
+            FacingDirection = startFacing.normalized;
+        }
         desiredFacing = FacingDirection;
 
         if (string.IsNullOrEmpty(enemyID))
@@ -174,6 +185,13 @@ public class EnemyAi : MonoBehaviour
     {
         if (waypoints == null || waypoints.Length == 0) return;
 
+        // Ворог постоїть на точці й піде далі
+        if (waypointWaitTimer > 0f)
+        {
+            waypointWaitTimer -= Time.deltaTime;
+            return;
+        }
+
         Transform targetWaypoint = waypoints[currentWaypointIndex];
         if (targetWaypoint == null) return;
 
@@ -182,6 +200,10 @@ public class EnemyAi : MonoBehaviour
         if (Vector2.Distance(transform.position, targetWaypoint.position) < 0.1f)
         {
             currentWaypointIndex = (currentWaypointIndex + 1) % waypoints.Length;
+            if (waypoints.Length > 1)
+            {
+                waypointWaitTimer = waypointWaitTime;
+            }
         }
     }
 
@@ -223,6 +245,7 @@ public class EnemyAi : MonoBehaviour
     // Викликає FieldOfView, поки гравець у конусі зору
     public void SeePlayer(Transform player)
     {
+        if (passive) return;
         if (currentState != AIState.Patrolling && currentState != AIState.Suspicious) return;
         if (IsPlayerDead(player)) return;
 
