@@ -52,6 +52,8 @@ public class PlayerStealthCombat : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenu.IsPaused) return;
+
         UpdateNoiseRadius();
 
         if (Input.GetKeyDown(takedownKey))

@@ -8,8 +8,11 @@ public class MainMenuController : MonoBehaviour
     public string newGameSceneName = "Church_Level1";
     public Button continueButton;
     public GameObject mainButtonsPanel;
+    [Tooltip("Панель налаштувань (краще з компонентом SettingsPanelUI)")]
     public GameObject settingsPanel;
+    [Tooltip("Панель з описом керування (краще з компонентом MenuPanel)")]
     public GameObject controlsPanel;
+    [Tooltip("Старий повзунок гучності. Не потрібен, якщо панель налаштувань має SettingsPanelUI.")]
     public Slider masterVolumeSlider;
 
     [Tooltip("Пролог перед новою грою. Якщо порожньо — одразу завантажиться newGameSceneName.")]
@@ -24,11 +27,13 @@ public class MainMenuController : MonoBehaviour
 
         if (masterVolumeSlider != null)
         {
-            float savedVolume = PlayerPrefs.GetFloat("MasterVolume", 1f);
-            masterVolumeSlider.value = savedVolume;
-            AudioListener.volume = savedVolume;
+            masterVolumeSlider.SetValueWithoutNotify(GameSettings.MasterVolume);
             masterVolumeSlider.onValueChanged.AddListener(SetMasterVolume);
         }
+
+        // Кнопка "Назад" у панелі (MenuPanel.Close) повертає до кнопок меню
+        SubscribeBack(settingsPanel);
+        SubscribeBack(controlsPanel);
 
         ShowMainMenu();
     }
@@ -39,6 +44,7 @@ public class MainMenuController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape) && IsSubPanelOpen())
         {
             ShowMainMenu();
+            GameSettings.Save();
         }
     }
 
@@ -104,16 +110,29 @@ public class MainMenuController : MonoBehaviour
 
     public void SetMasterVolume(float volume)
     {
-        AudioListener.volume = volume;
-        PlayerPrefs.SetFloat("MasterVolume", volume);
-        PlayerPrefs.Save();
+        GameSettings.MasterVolume = volume;
     }
 
     // Кнопка "Вихід"
     public void OnQuitGame()
     {
         Debug.Log("Вихід з гри...");
+#if UNITY_EDITOR
+        // У редакторі просто зупиняємо Play Mode
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
         Application.Quit();
+#endif
+    }
+
+    private void SubscribeBack(GameObject panel)
+    {
+        if (panel == null) return;
+        MenuPanel menuPanel = panel.GetComponent<MenuPanel>();
+        if (menuPanel != null)
+        {
+            menuPanel.onClosed.AddListener(ShowMainMenu);
+        }
     }
 
     private bool IsSubPanelOpen()

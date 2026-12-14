@@ -126,13 +126,20 @@ public class SaveManager : MonoBehaviour
         return !string.IsNullOrEmpty(enemyID) && killedEnemyIDs.Contains(enemyID);
     }
 
+    // Для кнопок і подій в Inspector (UnityEvent не показує методи, що повертають значення)
     public void SaveGame()
+    {
+        TrySaveGame();
+    }
+
+    // Те саме, але повертає true/false — потрібно меню паузи, щоб показати "Гру збережено"
+    public bool TrySaveGame()
     {
         if (playerTransform == null)
         {
             Debug.LogWarning("SaveManager: гравця не знайдено, позицію не буде збережено.");
         }
-        SaveSystem.SaveGame(CreateSnapshot());
+        return SaveSystem.SaveGame(CreateSnapshot());
     }
 
     // Перезавантажити останнє збереження (сцена завантажиться заново).

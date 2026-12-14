@@ -27,12 +27,13 @@ public static class SaveSystem
         Pending = null;
     }
 
-    public static void SaveGame(GameSaveData saveData)
+    // Повертає true, якщо файл успішно записано.
+    public static bool SaveGame(GameSaveData saveData)
     {
         if (saveData == null)
         {
             Debug.LogWarning("SaveSystem: немає даних для збереження.");
-            return;
+            return false;
         }
 
         try
@@ -47,10 +48,12 @@ public static class SaveSystem
             File.Delete(tempPath);
 
             Debug.Log("Гру збережено: " + SaveFilePath);
+            return true;
         }
         catch (Exception e)
         {
             Debug.LogError("SaveSystem: не вдалося зберегти гру. " + e.Message);
+            return false;
         }
     }
 

@@ -13,6 +13,8 @@ public class RoomTransitionTrigger : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenu.IsPaused) return;
+
         if (requireInteract && playerInRange && !isTransitioning && Input.GetKeyDown(KeyCode.E))
         {
             TransitionToNextScene();

@@ -19,6 +19,8 @@ public class HidingSpot : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenu.IsPaused) return;
+
         if ((playerInRange || (playerState != null && playerState.isHidden)) && Input.GetKeyDown(KeyCode.E))
         {
             if (playerState != null && !playerState.isHidden && !CanHideNow())
