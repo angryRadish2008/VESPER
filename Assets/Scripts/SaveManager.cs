@@ -17,7 +17,8 @@ public class SaveManager : MonoBehaviour
     // у Inspector вони лише для перегляду.
     public int killedEnemies = 0;
     public int totalEnemies = 0;
-    public float faithLevel = 50f;
+    [Tooltip("Віра = 100 − відсоток убитих ворогів. Рахується автоматично")]
+    public float faithLevel = 100f;
     public bool cultLeaderKilled = false;
 
     public HashSet<string> knownEnemyIDs = new HashSet<string>();
@@ -102,6 +103,7 @@ public class SaveManager : MonoBehaviour
 
         knownEnemyIDs.Add(enemyID);
         totalEnemies = knownEnemyIDs.Count;
+        UpdateFaith();
     }
 
     // Ворога вбито (викликає EnemyAi у момент удару гравця).
@@ -112,6 +114,7 @@ public class SaveManager : MonoBehaviour
         RegisterEnemy(enemyID);
         killedEnemyIDs.Add(enemyID);
         killedEnemies = killedEnemyIDs.Count;
+        UpdateFaith();
 
         if (isCultLeader)
         {
@@ -119,6 +122,12 @@ public class SaveManager : MonoBehaviour
         }
 
         Debug.Log("Вбито ворога " + enemyID + ". Усього вбито: " + killedEnemies + " з " + totalEnemies + " (" + KillPercent.ToString("0") + "%).");
+    }
+
+    // Віра (FaithLevel) залежить тільки від частки вбитих: 100 − відсоток убитих
+    private void UpdateFaith()
+    {
+        faithLevel = SlideshowEndingController.FaithLevel(killedEnemies, totalEnemies);
     }
 
     public bool IsEnemyKilled(string enemyID)
@@ -190,13 +199,13 @@ public class SaveManager : MonoBehaviour
             return;
         }
 
-        faithLevel = saveData.faithLevel;
         cultLeaderKilled = saveData.cultLeaderKilled;
         activatedIDs = new HashSet<string>(saveData.activatedObjectIDs ?? new List<string>());
         knownEnemyIDs = new HashSet<string>(saveData.knownEnemyIDs ?? new List<string>());
         killedEnemyIDs = new HashSet<string>(saveData.killedEnemyIDs ?? new List<string>());
         killedEnemies = killedEnemyIDs.Count;
         totalEnemies = knownEnemyIDs.Count;
+        UpdateFaith();
 
         if (saveData.hasPlayerPosition && playerTransform != null)
         {

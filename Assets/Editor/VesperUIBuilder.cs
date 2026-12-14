@@ -314,7 +314,7 @@ public static class VesperUIBuilder
         List<SlideshowPrologue> allPrologues = FindInScene<SlideshowPrologue>();
         SlideshowPrologue prologueComp = controller.prologue != null ? controller.prologue
             : (allPrologues.Count > 0 ? allPrologues[0] : null);
-        if (prologueComp != null) SetupPrologue(prologueComp);
+        if (prologueComp != null) SetupSlideshow(prologueComp, prologueComp.prologuePanel, font);
 
         // Кнопка "Пропустити" (де б вона не була)
         foreach (Button b in FindInScene<Button>())
@@ -377,16 +377,24 @@ public static class VesperUIBuilder
         Debug.Log("Створено панель " + instance.name + " і призначено в поле " + field + ".");
     }
 
-    // Додає SlideshowPrologue затемнення (Fade) і AudioSource, якщо їх немає
-    private static void SetupPrologue(SlideshowPrologue p)
+    // Додає заставці (пролог або кінцівка) затемнення (Fade) і AudioSource, якщо їх немає,
+    // і ставить шрифт з кирилицею на текст слайдів
+    private static void SetupSlideshow(SlideshowBase p, GameObject panel, TMP_FontAsset font)
     {
         SerializedObject pso = new SerializedObject(p);
 
-        if (p.fadeOverlay == null && p.prologuePanel != null)
+        if (p.storyTextDisplay != null && font != null && p.storyTextDisplay.font != font)
+        {
+            Undo.RecordObject(p.storyTextDisplay, "Vesper UI: шрифт заставки");
+            p.storyTextDisplay.font = font;
+            EditorUtility.SetDirty(p.storyTextDisplay);
+        }
+
+        if (p.fadeOverlay == null && panel != null)
         {
             GameObject fade = new GameObject("Fade", typeof(RectTransform), typeof(Image));
             Undo.RegisterCreatedObjectUndo(fade, "Vesper UI: Fade");
-            fade.transform.SetParent(p.prologuePanel.transform, false);
+            fade.transform.SetParent(panel.transform, false);
             fade.layer = UILayer;
             Stretch((RectTransform)fade.transform);
             Image img = fade.GetComponent<Image>();
@@ -396,7 +404,7 @@ public static class VesperUIBuilder
             pso.Update();
             pso.FindProperty("fadeOverlay").objectReferenceValue = img;
             pso.ApplyModifiedProperties();
-            Debug.Log("Створено Fade у панелі прологу.");
+            Debug.Log("Створено Fade у панелі " + panel.name + ".");
         }
 
         if (p.audioSource == null)
@@ -406,7 +414,7 @@ public static class VesperUIBuilder
             pso.Update();
             pso.FindProperty("audioSource").objectReferenceValue = src;
             pso.ApplyModifiedProperties();
-            Debug.Log("Додано AudioSource до прологу.");
+            Debug.Log("Додано AudioSource до " + p.name + ".");
         }
     }
 
@@ -601,6 +609,43 @@ public static class VesperUIBuilder
         EditorSceneManager.MarkSceneDirty(scene);
         string summary = done.Count > 0 ? string.Join(", ", done.ToArray()) : "нічого нового не потрібно було додавати";
         Debug.Log("Ігрову сцену налаштовано. Додано/змінено: " + summary + ". Збережіть сцену (Ctrl+S).");
+    }
+
+    // ==================================================================
+    // Пункт меню 4: сцена кінцівки (Final)
+    // ==================================================================
+    [MenuItem("Vesper/UI/4. Setup ending scene (Final)")]
+    public static void SetupEndingScene()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        List<SlideshowEndingController> endings = FindInScene<SlideshowEndingController>();
+        if (endings.Count == 0)
+        {
+            EditorUtility.DisplayDialog("Vesper UI", "У поточній сцені немає SlideshowEndingController. Відкрийте сцену Final і спробуйте ще раз.", "OK");
+            return;
+        }
+        SlideshowEndingController ending = endings[0];
+        TMP_FontAsset font = LoadFont();
+
+        SetupSlideshow(ending, ending.endingPanel, font);
+
+        // Кнопка "Пропустити" всередині панелі кінцівки
+        if (ending.endingPanel != null)
+        {
+            foreach (Button b in ending.endingPanel.GetComponentsInChildren<Button>(true))
+            {
+                if (b.gameObject.name != BtnSkip) continue;
+                Undo.RecordObject(b, "Vesper UI: кнопка Skip");
+                ClearPersistentListeners(b);
+                UnityEventTools.AddPersistentListener(b.onClick, new UnityAction(ending.FinishEnding));
+                EditorUtility.SetDirty(b);
+                SetButtonLabel(b, TxtSkip, font);
+            }
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        Debug.Log("Сцену кінцівки налаштовано. Заповніть слайди трьох кінцівок в Inspector об'єкта "
+            + ending.name + " і збережіть сцену (Ctrl+S).");
     }
 
     // ==================================================================

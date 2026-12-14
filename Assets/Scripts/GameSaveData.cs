@@ -19,7 +19,7 @@ public class GameSaveData
     // Прогрес проходження
     public int killCount;
     public int totalEnemiesCount;
-    public float faithLevel = 50f;
+    public float faithLevel = 100f; // 100 − відсоток убитих (для довідки, рахується з ID ворогів)
 
     // ID усіх ворогів, яких гравець уже зустрів (це "всього ворогів" для відсотка вбивств)
     public List<string> knownEnemyIDs = new List<string>();
