@@ -22,6 +22,7 @@ public static class VesperUIBuilder
     private const string SettingsPrefabPath = PrefabFolder + "/SettingsPanel.prefab";
     private const string ControlsPrefabPath = PrefabFolder + "/ControlsPanel.prefab";
     private const string PausePrefabPath = PrefabFolder + "/PauseMenu.prefab";
+    private const string InteractionPrefabPath = PrefabFolder + "/InteractionUI.prefab";
     private const string FontPath = "Assets/Nytrock/Global Nytrock Font/TMP/GNF.asset";
     private const int UILayer = 5;
 
@@ -53,6 +54,8 @@ public static class VesperUIBuilder
     private const string TxtRespawn = "Відродитися";
     private const string TxtGameOverOld = "GAME OVER";
     private const string TxtGameOverNew = "ВИ ЗАГИНУЛИ";
+    private const string TxtPromptDefault = "[E] Взаємодіяти";
+    private const string TxtNoteClose = "Закрити";
 
     // ------------------------------------------------------------------
     // Імена об'єктів сцени (угода саме цієї сцени MainMenu)
@@ -85,6 +88,24 @@ public static class VesperUIBuilder
     private const float LabelFontSize = 36f;
     private const float LayoutSpacing = 30f;
 
+    // Інтерфейс взаємодії (підказка, повідомлення, записка)
+    private static readonly Color PromptBackColor = new Color(0f, 0f, 0f, 0.6f);
+    private static readonly Color MessageColor = new Color(1f, 0.9f, 0.6f, 1f);
+    private static readonly Color NoteDimColor = new Color(0f, 0f, 0f, 0.7f);
+    private static readonly Color PaperColor = new Color(0.85f, 0.8f, 0.68f, 1f);
+    private static readonly Color InkColor = new Color(0.15f, 0.1f, 0.05f, 1f);
+    private static readonly Vector2 PromptSize = new Vector2(900f, 70f);
+    private static readonly Vector2 MessageSize = new Vector2(1200f, 70f);
+    private static readonly Vector2 PaperSize = new Vector2(1000f, 800f);
+    private const float PromptOffsetY = 120f;
+    private const float MessageOffsetY = 210f;
+    private const int InteractionSortingOrder = 50;
+    private const int PaperPadding = 40;
+    private const float PaperSpacing = 20f;
+    private const float NoteTitleFontSize = 48f;
+    private const float NoteBodyFontSize = 32f;
+    private const float NotePictureHeight = 300f;
+
     // ==================================================================
     // Пункт меню 1: створення префабів
     // ==================================================================
@@ -100,10 +121,11 @@ public static class VesperUIBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         BuildPausePrefab(font);
+        BuildInteractionPrefab(font);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("Префаби меню створено в папці " + PrefabFolder + ": SettingsPanel, ControlsPanel, PauseMenu.");
+        Debug.Log("Префаби меню створено в папці " + PrefabFolder + ": SettingsPanel, ControlsPanel, PauseMenu, InteractionUI.");
     }
 
     private static void BuildSettingsPrefab(TMP_FontAsset font)
@@ -207,6 +229,96 @@ public static class VesperUIBuilder
 
         SetLayerRecursive(root, UILayer);
         SavePrefab(root, PausePrefabPath);
+    }
+
+    // Інтерфейс взаємодії: підказка "[E] ...", повідомлення і панель записки
+    private static void BuildInteractionPrefab(TMP_FontAsset font)
+    {
+        GameObject root = new GameObject("InteractionUI", typeof(RectTransform));
+        Canvas canvas = root.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = InteractionSortingOrder;
+        CanvasScaler scaler = root.AddComponent<CanvasScaler>();
+        ConfigureScaler(scaler);
+        root.AddComponent<GraphicRaycaster>();
+        InteractionPromptUI prompt = root.AddComponent<InteractionPromptUI>();
+        NoteUI noteUI = root.AddComponent<NoteUI>();
+
+        // Підказка внизу по центру
+        GameObject promptGo = new GameObject("Prompt", typeof(RectTransform), typeof(Image));
+        promptGo.transform.SetParent(root.transform, false);
+        AnchorBottomCenter((RectTransform)promptGo.transform, PromptSize, PromptOffsetY);
+        Image promptBack = promptGo.GetComponent<Image>();
+        promptBack.color = PromptBackColor;
+        promptBack.raycastTarget = false;
+        TextMeshProUGUI promptText = CreateLabel("PromptText", promptGo.transform, TxtPromptDefault, LabelFontSize,
+            TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(promptText.GetComponent<LayoutElement>());
+        Stretch((RectTransform)promptText.transform);
+        prompt.promptRoot = promptGo;
+        prompt.promptText = promptText;
+
+        // Повідомлення (поза підказкою, щоб не ховалося разом з нею)
+        TextMeshProUGUI message = CreateLabel("MessageText", root.transform, "", LabelFontSize,
+            TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(message.GetComponent<LayoutElement>());
+        AnchorBottomCenter((RectTransform)message.transform, MessageSize, MessageOffsetY);
+        message.color = MessageColor;
+        prompt.messageText = message;
+
+        // Панель записки
+        GameObject notePanel = CreateFullScreenPanel("NotePanel", root.transform, NoteDimColor);
+        noteUI.panel = notePanel;
+
+        GameObject paper = new GameObject("Paper", typeof(RectTransform), typeof(Image));
+        paper.transform.SetParent(notePanel.transform, false);
+        RectTransform paperRect = (RectTransform)paper.transform;
+        paperRect.anchorMin = paperRect.anchorMax = paperRect.pivot = new Vector2(0.5f, 0.5f);
+        paperRect.sizeDelta = PaperSize;
+        paperRect.anchoredPosition = Vector2.zero;
+        paper.GetComponent<Image>().color = PaperColor;
+        VerticalLayoutGroup vlg = paper.AddComponent<VerticalLayoutGroup>();
+        vlg.padding = new RectOffset(PaperPadding, PaperPadding, PaperPadding, PaperPadding);
+        vlg.spacing = PaperSpacing;
+        vlg.childAlignment = TextAnchor.UpperCenter;
+        vlg.childControlWidth = true;
+        vlg.childControlHeight = true;
+        vlg.childForceExpandWidth = true;
+        vlg.childForceExpandHeight = false;
+
+        TextMeshProUGUI title = CreateLabel("Title", paper.transform, "", NoteTitleFontSize,
+            TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(title.GetComponent<LayoutElement>());
+        title.color = InkColor;
+        noteUI.titleText = title;
+
+        GameObject picture = new GameObject("Picture", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+        picture.transform.SetParent(paper.transform, false);
+        Image pictureImage = picture.GetComponent<Image>();
+        pictureImage.preserveAspect = true;
+        pictureImage.raycastTarget = false;
+        picture.GetComponent<LayoutElement>().preferredHeight = NotePictureHeight;
+        noteUI.image = pictureImage;
+
+        TextMeshProUGUI body = CreateLabel("Body", paper.transform, "", NoteBodyFontSize,
+            TextAlignmentOptions.Left, font, 0f, 0f);
+        body.GetComponent<LayoutElement>().flexibleHeight = 1f;
+        body.color = InkColor;
+        noteUI.bodyText = body;
+
+        Button close = CreateButton("Btn_Close", paper.transform, TxtNoteClose, font);
+        UnityEventTools.AddPersistentListener(close.onClick, new UnityAction(noteUI.Close));
+
+        SetLayerRecursive(root, UILayer);
+        SavePrefab(root, InteractionPrefabPath);
+    }
+
+    // Прямокутник, прив'язаний до низу по центру
+    private static void AnchorBottomCenter(RectTransform rect, Vector2 size, float offsetY)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
+        rect.sizeDelta = size;
+        rect.anchoredPosition = new Vector2(0f, offsetY);
     }
 
     private static void SavePrefab(GameObject root, string path)
@@ -545,6 +657,19 @@ public static class VesperUIBuilder
                 done.Add("PauseMenu");
             }
         }
+
+        // 5б. Інтерфейс взаємодії (підказка, повідомлення, записки)
+        if (FindInScene<InteractionPromptUI>().Count == 0)
+        {
+            EnsurePrefabsExist();
+            GameObject interactionPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(InteractionPrefabPath);
+            if (interactionPrefab != null)
+            {
+                GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(interactionPrefab);
+                Undo.RegisterCreatedObjectUndo(instance, "Vesper UI: InteractionUI");
+                done.Add("InteractionUI");
+            }
+        }
         if (FindInScene<EventSystem>().Count == 0)
         {
             Debug.LogWarning("У сцені немає EventSystem — кнопки не реагуватимуть. Додайте його: Hierarchy → UI → Event System.");
@@ -596,6 +721,7 @@ public static class VesperUIBuilder
             Canvas canvas = root.GetComponent<Canvas>();
             if (canvas == null) continue;
             if (pauseMenu != null && root == pauseMenu.gameObject) continue;
+            if (root.GetComponent<InteractionPromptUI>() != null) continue;
             CanvasScaler scaler = root.GetComponent<CanvasScaler>();
             if (scaler == null || scaler.uiScaleMode != CanvasScaler.ScaleMode.ConstantPixelSize) continue;
             Undo.RecordObject(scaler, "Vesper UI: Canvas Scaler");
@@ -668,7 +794,8 @@ public static class VesperUIBuilder
     {
         if (AssetDatabase.LoadAssetAtPath<GameObject>(SettingsPrefabPath) == null
             || AssetDatabase.LoadAssetAtPath<GameObject>(ControlsPrefabPath) == null
-            || AssetDatabase.LoadAssetAtPath<GameObject>(PausePrefabPath) == null)
+            || AssetDatabase.LoadAssetAtPath<GameObject>(PausePrefabPath) == null
+            || AssetDatabase.LoadAssetAtPath<GameObject>(InteractionPrefabPath) == null)
         {
             CreateMenuPrefabs();
         }
