@@ -19,7 +19,7 @@ public class HidingSpot : MonoBehaviour
 
     void Update()
     {
-        if (PauseMenu.IsPaused) return;
+        if (GameplayInput.Blocked) return;
 
         if ((playerInRange || (playerState != null && playerState.isHidden)) && Input.GetKeyDown(KeyCode.E))
         {
@@ -40,6 +40,9 @@ public class HidingSpot : MonoBehaviour
 
         PlayerStealthCombat combat = playerState.GetComponent<PlayerStealthCombat>();
         if (combat != null && (combat.IsBusy || combat.HasTakedownTarget())) return false;
+
+        // Поруч записка / важіль / двері — E діє на них
+        if (Interactable.AnyAvailableInRange) return false;
 
         return true;
     }

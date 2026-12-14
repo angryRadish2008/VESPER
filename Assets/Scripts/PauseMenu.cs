@@ -80,6 +80,8 @@ public class PauseMenu : MonoBehaviour
 
     private bool CanPause()
     {
+        // Відкрита записка, затемнення або щойно закрили записку тією ж клавішею Esc
+        if (GameplayInput.Blocked) return false;
         // Під час смерті гравця і на екрані Game Over пауза не потрібна
         if (playerDeath != null && playerDeath.IsDead) return false;
         // Гру вже зупинило щось інше (наприклад, Game Over без PlayerDeath)

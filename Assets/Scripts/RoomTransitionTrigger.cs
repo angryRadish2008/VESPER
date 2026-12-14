@@ -13,7 +13,7 @@ public class RoomTransitionTrigger : MonoBehaviour
 
     void Update()
     {
-        if (PauseMenu.IsPaused) return;
+        if (GameplayInput.Blocked) return;
 
         if (requireInteract && playerInRange && !isTransitioning && Input.GetKeyDown(KeyCode.E))
         {
@@ -73,6 +73,7 @@ public class RoomTransitionTrigger : MonoBehaviour
             }
         }
 
-        SaveSystem.LoadSceneWithData(nextSceneName, progress);
+        // Екран плавно темніє, потім завантажується сцена
+        ScreenFader.LoadScene(nextSceneName, progress);
     }
 }

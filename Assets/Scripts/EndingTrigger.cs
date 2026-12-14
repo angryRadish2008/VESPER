@@ -51,7 +51,7 @@ public class EndingTrigger : MonoBehaviour
 
     private void Update()
     {
-        if (PauseMenu.IsPaused || isEnding) return;
+        if (GameplayInput.Blocked || isEnding) return;
 
         if (triggerOnEnter && requireInteract && playerInRange && Input.GetKeyDown(interactKey))
         {
@@ -120,6 +120,6 @@ public class EndingTrigger : MonoBehaviour
         }
 
         Debug.Log("Фінал: перехід у сцену " + endingSceneName);
-        SaveSystem.LoadSceneWithData(endingSceneName, progress);
+        ScreenFader.LoadScene(endingSceneName, progress);
     }
 }

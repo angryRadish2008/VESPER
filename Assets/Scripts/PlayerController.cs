@@ -27,8 +27,13 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
-        // На паузі не читаємо клавіші (рух і так зупинено, бо Time.timeScale = 0)
-        if (PauseMenu.IsPaused) return;
+        // На паузі, у записці, під час затемнення не читаємо клавіші
+        if (GameplayInput.Blocked)
+        {
+            moveInput = Vector2.zero;
+            IsMoving = false;
+            return;
+        }
 
         if (IsControlLocked)
         {

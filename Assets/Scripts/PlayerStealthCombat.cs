@@ -52,7 +52,7 @@ public class PlayerStealthCombat : MonoBehaviour
 
     void Update()
     {
-        if (PauseMenu.IsPaused) return;
+        if (GameplayInput.Blocked) return;
 
         UpdateNoiseRadius();
 
