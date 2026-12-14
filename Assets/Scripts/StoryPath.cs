@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // Шлях Каїна за документом: залежить від частки вбитих ворогів (як і кінцівки).
 public enum StoryPathType
@@ -13,21 +14,40 @@ public static class StoryPath
     // Ті самі межі, що й у кінцівок (SlideshowEndingController: Low/High Kill Percent)
     public const float CultBelowKillPercent = 20f;
     public const float MadnessAboveKillPercent = 80f;
-    // Поки Каїн зустрів менше ворогів, шлях ще не визначився (на початку гри — нейтральний)
-    public const int MinEnemiesMet = 3;
+    // Поки Каїн ухвалив менше рішень, шлях ще не визначився (на початку гри — нейтральний)
+    public const int MinDecisions = 3;
 
+    // Шлях рахується за «рішеннями»: убитий ворог — рішення одразу,
+    // а живий ворог — лише коли Каїн пішов з його рівня (пощадив).
+    // Живі вороги поточної сцени ще не враховуються, інакше на початку гри
+    // (0 убитих) Каїн одразу опинявся б на шляху культу.
     public static StoryPathType Current
     {
         get
         {
             SaveManager save = SaveManager.Instance;
-            return save != null ? Evaluate(save.killedEnemies, save.totalEnemies) : StoryPathType.Neutral;
+            if (save == null) return StoryPathType.Neutral;
+            CountDecisions(save, out int killed, out int decided);
+            return Evaluate(killed, decided);
         }
+    }
+
+    public static void CountDecisions(SaveManager save, out int killed, out int decided)
+    {
+        killed = save.killedEnemies;
+        string sceneName = SceneManager.GetActiveScene().name;
+
+        int undecided = 0;
+        foreach (string id in save.knownEnemyIDs)
+        {
+            if (id.StartsWith(sceneName) && !save.killedEnemyIDs.Contains(id)) undecided++;
+        }
+        decided = Mathf.Max(killed, save.totalEnemies - undecided);
     }
 
     public static StoryPathType Evaluate(int killed, int total)
     {
-        if (total < MinEnemiesMet) return StoryPathType.Neutral;
+        if (total < MinDecisions) return StoryPathType.Neutral;
 
         float killPercent = SlideshowEndingController.KillPercent(killed, total);
         if (killPercent < CultBelowKillPercent) return StoryPathType.Cult;
@@ -43,8 +63,9 @@ public static class StoryPath
             SaveManager save = SaveManager.Instance;
             if (save == null) return 0f;
 
-            float killPercent = save.KillPercent;
-            switch (Evaluate(save.killedEnemies, save.totalEnemies))
+            CountDecisions(save, out int killed, out int decided);
+            float killPercent = SlideshowEndingController.KillPercent(killed, decided);
+            switch (Evaluate(killed, decided))
             {
                 case StoryPathType.Cult:
                     return 0.5f + 0.5f * Mathf.Clamp01((CultBelowKillPercent - killPercent) / CultBelowKillPercent);
