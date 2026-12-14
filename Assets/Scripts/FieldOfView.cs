@@ -14,6 +14,18 @@ public class FieldOfView : MonoBehaviour
              "Для трикутника вершиною вгору, як зараз, — (0, -1)")]
     public Vector2 coneLocalForward = Vector2.down;
 
+    [Header("Колір конуса за станом ворога")]
+    public bool tintByState = true;
+    [Tooltip("Спрайт конуса. Порожньо — береться з цього об'єкта")]
+    public SpriteRenderer coneRenderer;
+    public Color calmColor = new Color(1f, 0.92f, 0.6f, 0.18f);
+    [Tooltip("Ворог щось помітив (у гравця є reactionTime, щоб утекти або вбити)")]
+    public Color suspiciousColor = new Color(1f, 0.6f, 0.15f, 0.3f);
+    [Tooltip("Тривога, погоня, атака")]
+    public Color alertColor = new Color(1f, 0.1f, 0.05f, 0.4f);
+    [Tooltip("Як швидко змінюється колір")]
+    public float colorChangeSpeed = 6f;
+
     private bool initialized;
     private Vector3 initialLocalPosition;
     private float initialLocalAngle;
@@ -24,6 +36,10 @@ public class FieldOfView : MonoBehaviour
         if (enemyAi == null)
         {
             enemyAi = GetComponentInParent<EnemyAi>();
+        }
+        if (coneRenderer == null)
+        {
+            coneRenderer = GetComponent<SpriteRenderer>();
         }
         Init();
     }
@@ -55,8 +71,25 @@ public class FieldOfView : MonoBehaviour
         return ParentToWorld(lookInParent);
     }
 
+    // Спокійний — блідо-жовтий, помітив — помаранчевий, тривога — червоний
+    private void UpdateTint()
+    {
+        if (!tintByState || coneRenderer == null || enemyAi == null) return;
+
+        Color target;
+        switch (enemyAi.currentState)
+        {
+            case EnemyAi.AIState.Suspicious: target = suspiciousColor; break;
+            case EnemyAi.AIState.Alert:
+            case EnemyAi.AIState.Attacking: target = alertColor; break;
+            default: target = calmColor; break;
+        }
+        coneRenderer.color = Color.Lerp(coneRenderer.color, target, Time.deltaTime * colorChangeSpeed);
+    }
+
     private void LateUpdate()
     {
+        UpdateTint();
         if (!rotateWithEnemy || enemyAi == null) return;
 
         Vector2 facingWorld = enemyAi.FacingDirection;

@@ -43,6 +43,7 @@ public class PlayerDeath : MonoBehaviour
         }
 
         AnimatorParams.SetTrigger(animator, dieTrigger);
+        AudioManager.Play(GameSound.PlayerDeath);
 
         GameObject panel = gameOverPanel != null ? gameOverPanel : fallbackGameOverPanel;
         StartCoroutine(GameOverRoutine(panel));

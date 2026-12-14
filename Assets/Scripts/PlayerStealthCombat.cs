@@ -31,6 +31,9 @@ public class PlayerStealthCombat : MonoBehaviour
     // Іде удар (гравець зайнятий)
     public bool IsBusy { get; private set; }
 
+    // Гравець підкрадається (Ctrl або C) — тихіші кроки (Footsteps)
+    public bool IsCrouching { get; private set; }
+
     private PlayerController controller;
     private PlayerStealthState stealthState;
     private PlayerDeath playerDeath;
@@ -66,6 +69,7 @@ public class PlayerStealthCombat : MonoBehaviour
     {
         bool isMoving = controller != null && controller.IsMoving;
         bool isCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        IsCrouching = isCrouching;
 
         if (!isMoving)
         {
@@ -150,6 +154,7 @@ public class PlayerStealthCombat : MonoBehaviour
         }
 
         AnimatorParams.SetTrigger(animator, punchTrigger);
+        AudioManager.Play(GameSound.PlayerPunch);
 
         // Ворог завмирає одразу, а падає в момент удару
         enemy.ReceiveTakedown(punchHitDelay);

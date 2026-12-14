@@ -40,6 +40,7 @@ public static class VesperUIBuilder
         "WASD / стрілки — рух\n" +
         "Ctrl або C — красться (тихіше)\n" +
         "E — убити ворога зі спини / сховатися / взаємодіяти\n" +
+        "F — ліхтар\n" +
         "F5 — швидке збереження\n" +
         "Esc — пауза / назад";
     private const string TxtPauseTitle = "Пауза";
@@ -157,7 +158,7 @@ public static class VesperUIBuilder
         GameObject box = CreateContentBox(root.transform);
 
         CreateLabel("Title", box.transform, TxtControlsTitle, TitleFontSize, TextAlignmentOptions.Center, font, RowWidth, 90f);
-        CreateLabel("Body", box.transform, TxtControlsBody, LabelFontSize, TextAlignmentOptions.Left, font, 1050f, 360f);
+        CreateLabel("Body", box.transform, TxtControlsBody, LabelFontSize, TextAlignmentOptions.Left, font, 1050f, 400f);
 
         Button back = CreateButton("Btn_Back", box.transform, TxtBack, font);
         UnityEventTools.AddPersistentListener(back.onClick, new UnityAction(panel.Close));

@@ -238,6 +238,7 @@ public class EnemyAi : MonoBehaviour
         {
             currentState = AIState.Suspicious;
             detectionTimer = 0f;
+            AudioManager.Play(GameSound.Spotted);
         }
     }
 
@@ -268,6 +269,7 @@ public class EnemyAi : MonoBehaviour
         if (detectionTimer >= GetReactionTime())
         {
             currentState = AIState.Alert;
+            AudioManager.Play(GameSound.Alarm);
             Debug.Log("Ворог підняв тривогу!");
         }
     }
@@ -314,6 +316,7 @@ public class EnemyAi : MonoBehaviour
         LookAt(playerTransform.position);
         FacingDirection = desiredFacing;
         OnAttack?.Invoke();
+        AudioManager.Play(GameSound.EnemyAttack);
 
         yield return new WaitForSeconds(attackHitDelay);
         if (IsDead) yield break;
@@ -441,6 +444,7 @@ public class EnemyAi : MonoBehaviour
         }
 
         OnDeath?.Invoke();
+        AudioManager.Play(GameSound.EnemyDeath);
 
         if (corpseDisappearDelay < 0f) yield break; // тіло лишається
 
