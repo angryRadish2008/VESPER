@@ -1,0 +1,849 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+using UnityEventTools = UnityEditor.Events.UnityEventTools;
+
+// Інструменти для автоматичного створення UI меню/паузи та налаштування сцен.
+// Усе робиться через меню Vesper/UI — вручну будувати інтерфейс не потрібно.
+public static class VesperUIBuilder
+{
+    // ------------------------------------------------------------------
+    // Шляхи та назви (легко змінювати)
+    // ------------------------------------------------------------------
+    private const string PrefabFolder = "Assets/Prefabs/UI";
+    private const string SettingsPrefabPath = PrefabFolder + "/SettingsPanel.prefab";
+    private const string ControlsPrefabPath = PrefabFolder + "/ControlsPanel.prefab";
+    private const string PausePrefabPath = PrefabFolder + "/PauseMenu.prefab";
+    private const string FontPath = "Assets/Nytrock/Global Nytrock Font/TMP/GNF.asset";
+    private const int UILayer = 5;
+
+    // ------------------------------------------------------------------
+    // Тексти інтерфейсу
+    // ------------------------------------------------------------------
+    private const string TxtBack = "Назад";
+    private const string TxtSettingsTitle = "Налаштування";
+    private const string TxtMaster = "Загальна гучність";
+    private const string TxtMusic = "Музика";
+    private const string TxtSfx = "Звуки";
+    private const string TxtFullscreen = "Повноекранний режим";
+    private const string TxtControlsTitle = "Керування";
+    private const string TxtControlsBody =
+        "WASD / стрілки — рух\n" +
+        "Ctrl або C — красться (тихіше)\n" +
+        "E — убити ворога зі спини / сховатися / взаємодіяти\n" +
+        "F5 — швидке збереження\n" +
+        "Esc — пауза / назад";
+    private const string TxtPauseTitle = "Пауза";
+    private const string TxtResume = "Продовжити";
+    private const string TxtSave = "Зберегти гру";
+    private const string TxtSettings = "Налаштування";
+    private const string TxtMainMenu = "Головне меню";
+    private const string TxtQuit = "Вихід";
+    private const string TxtNewGame = "Нова гра";
+    private const string TxtControls = "Керування";
+    private const string TxtSkip = "Пропустити >";
+    private const string TxtRespawn = "Відродитися";
+    private const string TxtGameOverOld = "GAME OVER";
+    private const string TxtGameOverNew = "ВИ ЗАГИНУЛИ";
+
+    // ------------------------------------------------------------------
+    // Імена об'єктів сцени (угода саме цієї сцени MainMenu)
+    // ------------------------------------------------------------------
+    private const string BtnContinue = "Btn_Continue";
+    private const string BtnStartNew = "Btn_StartNewGame";
+    private const string BtnSettings = "Btn_Settings";
+    private const string BtnControls = "Btn_Controls";
+    private const string BtnQuit = "Btn_Quit";
+    private const string BtnSkip = "Btn_Skip";
+    private const string BackgroundName = "Background";
+    private const string ObstaclesLayerName = "Obstacles";
+    private const string PlayerTag = "Player";
+
+    // ------------------------------------------------------------------
+    // Кольори та розміри
+    // ------------------------------------------------------------------
+    private static readonly Color PanelDark = new Color(0f, 0f, 0f, 0.85f);
+    private static readonly Color PauseDark = new Color(0f, 0f, 0f, 0.75f);
+    private static readonly Color ButtonColor = new Color(0.15f, 0.15f, 0.15f, 1f);
+    private static readonly Color BackgroundColor = new Color(0.05f, 0.05f, 0.07f, 1f);
+    private static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
+    private static readonly Vector2 ContentBoxSize = new Vector2(1100f, 700f);
+    private const float ButtonHeight = 80f;
+    private const float ButtonWidth = 500f;
+    private const float RowHeight = 60f;
+    private const float RowWidth = 700f;
+    private const float TitleFontSize = 60f;
+    private const float ButtonFontSize = 40f;
+    private const float LabelFontSize = 36f;
+    private const float LayoutSpacing = 30f;
+
+    // ==================================================================
+    // Пункт меню 1: створення префабів
+    // ==================================================================
+    [MenuItem("Vesper/UI/1. Create menu prefabs")]
+    public static void CreateMenuPrefabs()
+    {
+        VesperAnimationTools.EnsureFolder(PrefabFolder);
+        TMP_FontAsset font = LoadFont();
+
+        // SettingsPanel має бути першою — PauseMenu вкладає її в себе
+        BuildSettingsPrefab(font);
+        BuildControlsPrefab(font);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        BuildPausePrefab(font);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("Префаби меню створено в папці " + PrefabFolder + ": SettingsPanel, ControlsPanel, PauseMenu.");
+    }
+
+    private static void BuildSettingsPrefab(TMP_FontAsset font)
+    {
+        GameObject root = CreateFullScreenPanel("SettingsPanel", null, PanelDark);
+        SettingsPanelUI panel = root.AddComponent<SettingsPanelUI>();
+
+        GameObject box = CreateContentBox(root.transform);
+
+        CreateLabel("Title", box.transform, TxtSettingsTitle, TitleFontSize, TextAlignmentOptions.Center, font, RowWidth, 90f);
+
+        panel.masterSlider = CreateSliderRow(box.transform, TxtMaster, font);
+        panel.musicSlider = CreateSliderRow(box.transform, TxtMusic, font);
+        panel.sfxSlider = CreateSliderRow(box.transform, TxtSfx, font);
+        panel.fullscreenToggle = CreateToggleRow(box.transform, TxtFullscreen, font);
+
+        Button back = CreateButton("Btn_Back", box.transform, TxtBack, font);
+        UnityEventTools.AddPersistentListener(back.onClick, new UnityAction(panel.Close));
+
+        SetLayerRecursive(root, UILayer);
+        SavePrefab(root, SettingsPrefabPath);
+    }
+
+    private static void BuildControlsPrefab(TMP_FontAsset font)
+    {
+        GameObject root = CreateFullScreenPanel("ControlsPanel", null, PanelDark);
+        MenuPanel panel = root.AddComponent<MenuPanel>();
+
+        GameObject box = CreateContentBox(root.transform);
+
+        CreateLabel("Title", box.transform, TxtControlsTitle, TitleFontSize, TextAlignmentOptions.Center, font, RowWidth, 90f);
+        CreateLabel("Body", box.transform, TxtControlsBody, LabelFontSize, TextAlignmentOptions.Left, font, 1050f, 360f);
+
+        Button back = CreateButton("Btn_Back", box.transform, TxtBack, font);
+        UnityEventTools.AddPersistentListener(back.onClick, new UnityAction(panel.Close));
+
+        SetLayerRecursive(root, UILayer);
+        SavePrefab(root, ControlsPrefabPath);
+    }
+
+    private static void BuildPausePrefab(TMP_FontAsset font)
+    {
+        GameObject root = new GameObject("PauseMenu", typeof(RectTransform));
+        Canvas canvas = root.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 100;
+        CanvasScaler scaler = root.AddComponent<CanvasScaler>();
+        ConfigureScaler(scaler);
+        root.AddComponent<GraphicRaycaster>();
+        PauseMenu pause = root.AddComponent<PauseMenu>();
+
+        GameObject pausePanel = CreateFullScreenPanel("PausePanel", root.transform, PauseDark);
+        pause.pausePanel = pausePanel;
+
+        GameObject group = new GameObject("ButtonsGroup", typeof(RectTransform));
+        group.transform.SetParent(pausePanel.transform, false);
+        RectTransform groupRect = (RectTransform)group.transform;
+        groupRect.anchorMin = groupRect.anchorMax = groupRect.pivot = new Vector2(0.5f, 0.5f);
+        groupRect.sizeDelta = new Vector2(700f, 800f);
+        groupRect.anchoredPosition = Vector2.zero;
+        VerticalLayoutGroup vlg = group.AddComponent<VerticalLayoutGroup>();
+        ConfigureVertical(vlg);
+        pause.buttonsGroup = group;
+
+        CreateLabel("Title", group.transform, TxtPauseTitle, TitleFontSize, TextAlignmentOptions.Center, font, ButtonWidth, 100f);
+
+        Button resume = CreateButton("Btn_Resume", group.transform, TxtResume, font);
+        UnityEventTools.AddPersistentListener(resume.onClick, new UnityAction(pause.Resume));
+        Button save = CreateButton("Btn_Save", group.transform, TxtSave, font);
+        UnityEventTools.AddPersistentListener(save.onClick, new UnityAction(pause.OnSaveButton));
+        Button settings = CreateButton("Btn_Settings", group.transform, TxtSettings, font);
+        UnityEventTools.AddPersistentListener(settings.onClick, new UnityAction(pause.OnSettingsButton));
+        Button mainMenu = CreateButton("Btn_MainMenu", group.transform, TxtMainMenu, font);
+        UnityEventTools.AddPersistentListener(mainMenu.onClick, new UnityAction(pause.OnMainMenuButton));
+        Button quit = CreateButton("Btn_Quit", group.transform, TxtQuit, font);
+        UnityEventTools.AddPersistentListener(quit.onClick, new UnityAction(pause.OnQuitButton));
+
+        // Текст статусу ("Гру збережено") — внизу по центру
+        TextMeshProUGUI status = CreateLabel("StatusText", pausePanel.transform, "", LabelFontSize, TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(status.GetComponent<LayoutElement>());
+        RectTransform statusRect = (RectTransform)status.transform;
+        statusRect.anchorMin = new Vector2(0.5f, 0f);
+        statusRect.anchorMax = new Vector2(0.5f, 0f);
+        statusRect.pivot = new Vector2(0.5f, 0f);
+        statusRect.sizeDelta = new Vector2(1000f, 80f);
+        statusRect.anchoredPosition = new Vector2(0f, 80f);
+        pause.statusText = status;
+
+        // Вкладена панель налаштувань (вимкнена)
+        GameObject settingsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SettingsPrefabPath);
+        if (settingsPrefab != null)
+        {
+            GameObject settingsInstance = (GameObject)PrefabUtility.InstantiatePrefab(settingsPrefab, pausePanel.transform);
+            settingsInstance.SetActive(false);
+            pause.settingsPanel = settingsInstance.GetComponent<SettingsPanelUI>();
+        }
+        else
+        {
+            Debug.LogWarning("Не знайдено префаб " + SettingsPrefabPath + " — у паузі не буде панелі налаштувань.");
+        }
+
+        SetLayerRecursive(root, UILayer);
+        SavePrefab(root, PausePrefabPath);
+    }
+
+    private static void SavePrefab(GameObject root, string path)
+    {
+        PrefabUtility.SaveAsPrefabAsset(root, path);
+        Object.DestroyImmediate(root);
+    }
+
+    // ==================================================================
+    // Пункт меню 2: налаштування сцени головного меню
+    // ==================================================================
+    [MenuItem("Vesper/UI/2. Setup main menu scene")]
+    public static void SetupMainMenuScene()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        List<MainMenuController> controllers = FindInScene<MainMenuController>();
+        if (controllers.Count == 0)
+        {
+            EditorUtility.DisplayDialog("Vesper UI", "У поточній сцені немає MainMenuController. Відкрийте сцену MainMenu і спробуйте ще раз.", "OK");
+            return;
+        }
+        MainMenuController controller = controllers[0];
+
+        if (controller.mainButtonsPanel == null)
+        {
+            EditorUtility.DisplayDialog("Vesper UI", "У MainMenuController не призначено поле Main Buttons Panel. Призначте його і спробуйте ще раз.", "OK");
+            return;
+        }
+
+        EnsurePrefabsExist();
+
+        Canvas canvas = controller.mainButtonsPanel.GetComponentInParent<Canvas>();
+        if (canvas == null)
+        {
+            EditorUtility.DisplayDialog("Vesper UI", "Main Buttons Panel не лежить усередині Canvas.", "OK");
+            return;
+        }
+        canvas = canvas.rootCanvas;
+
+        TMP_FontAsset font = LoadFont();
+        SerializedObject so = new SerializedObject(controller);
+
+        // Панелі налаштувань і керування
+        GameObject settingsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SettingsPrefabPath);
+        GameObject controlsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ControlsPrefabPath);
+        EnsurePanel<SettingsPanelUI>(so, "settingsPanel", canvas, settingsPrefab);
+        EnsurePanel<MenuPanel>(so, "controlsPanel", canvas, controlsPrefab);
+
+        // Пролог
+        if (controller.prologue == null)
+        {
+            List<SlideshowPrologue> prologues = FindInScene<SlideshowPrologue>();
+            if (prologues.Count > 0)
+            {
+                so.Update();
+                so.FindProperty("prologue").objectReferenceValue = prologues[0];
+                so.ApplyModifiedProperties();
+                Debug.Log("Призначено SlideshowPrologue: " + prologues[0].name);
+            }
+        }
+
+        // Кнопки головного меню (імена кнопок — угода саме цієї сцени)
+        string[] names = { BtnContinue, BtnStartNew, BtnSettings, BtnControls, BtnQuit };
+        string[] labels = { TxtResume, TxtNewGame, TxtSettings, TxtControls, TxtQuit };
+        UnityAction[] actions =
+        {
+            new UnityAction(controller.OnContinueGame),
+            new UnityAction(controller.OnStartNewGame),
+            new UnityAction(controller.OnSettingsButton),
+            new UnityAction(controller.OnControlsButton),
+            new UnityAction(controller.OnQuitGame),
+        };
+        Button[] buttons = controller.mainButtonsPanel.GetComponentsInChildren<Button>(true);
+        for (int n = 0; n < names.Length; n++)
+        {
+            Button found = null;
+            foreach (Button b in buttons)
+            {
+                if (b.gameObject.name == names[n]) { found = b; break; }
+            }
+            if (found == null)
+            {
+                Debug.LogWarning("Не знайдено кнопку \"" + names[n] + "\" у Main Buttons Panel — пропускаю.");
+                continue;
+            }
+
+            Undo.RecordObject(found, "Vesper UI: кнопка " + names[n]);
+            ClearPersistentListeners(found);
+            UnityEventTools.AddPersistentListener(found.onClick, actions[n]);
+            EditorUtility.SetDirty(found);
+            SetButtonLabel(found, labels[n], font);
+
+            if (names[n] == BtnContinue && controller.continueButton == null)
+            {
+                so.Update();
+                so.FindProperty("continueButton").objectReferenceValue = found;
+                so.ApplyModifiedProperties();
+            }
+        }
+
+        // Фон
+        EnsureBackground(canvas);
+
+        // Пролог: затемнення, джерело звуку, кнопка "Пропустити"
+        List<SlideshowPrologue> allPrologues = FindInScene<SlideshowPrologue>();
+        SlideshowPrologue prologueComp = controller.prologue != null ? controller.prologue
+            : (allPrologues.Count > 0 ? allPrologues[0] : null);
+        if (prologueComp != null) SetupPrologue(prologueComp);
+
+        // Кнопка "Пропустити" (де б вона не була)
+        foreach (Button b in FindInScene<Button>())
+        {
+            if (b.gameObject.name != BtnSkip) continue;
+            Undo.RecordObject(b, "Vesper UI: кнопка Skip");
+            ClearPersistentListeners(b);
+            if (prologueComp != null)
+            {
+                UnityEventTools.AddPersistentListener(b.onClick, new UnityAction(prologueComp.SkipPrologue));
+            }
+            else
+            {
+                Debug.LogWarning("Не знайдено SlideshowPrologue — кнопку " + BtnSkip + " не підключено.");
+            }
+            EditorUtility.SetDirty(b);
+            SetButtonLabel(b, TxtSkip, font);
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        Debug.Log("Головне меню налаштовано. Збережіть сцену (Ctrl+S).");
+    }
+
+    // Створює (або замінює) панель на Canvas і призначає її в поле контролера
+    private static void EnsurePanel<T>(SerializedObject controllerSo, string field, Canvas canvas, GameObject prefab) where T : Component
+    {
+        if (prefab == null)
+        {
+            Debug.LogWarning("Немає префаба для поля " + field + " — пропускаю.");
+            return;
+        }
+
+        controllerSo.Update();
+        SerializedProperty prop = controllerSo.FindProperty(field);
+        GameObject old = prop.objectReferenceValue as GameObject;
+        if (old != null && old.GetComponent<T>() != null) return;
+
+        if (old != null)
+        {
+            if (old.transform.childCount == 0)
+            {
+                Undo.DestroyObjectImmediate(old);
+            }
+            else
+            {
+                // Стару панель не видаляємо, бо в ній можуть бути потрібні об'єкти
+                Undo.RecordObject(old, "Vesper UI: стара панель");
+                old.name = old.name + "_OLD";
+                old.SetActive(false);
+            }
+        }
+
+        GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, canvas.transform);
+        Undo.RegisterCreatedObjectUndo(instance, "Vesper UI: нова панель");
+        instance.SetActive(false);
+
+        controllerSo.Update();
+        controllerSo.FindProperty(field).objectReferenceValue = instance;
+        controllerSo.ApplyModifiedProperties();
+        Debug.Log("Створено панель " + instance.name + " і призначено в поле " + field + ".");
+    }
+
+    // Додає SlideshowPrologue затемнення (Fade) і AudioSource, якщо їх немає
+    private static void SetupPrologue(SlideshowPrologue p)
+    {
+        SerializedObject pso = new SerializedObject(p);
+
+        if (p.fadeOverlay == null && p.prologuePanel != null)
+        {
+            GameObject fade = new GameObject("Fade", typeof(RectTransform), typeof(Image));
+            Undo.RegisterCreatedObjectUndo(fade, "Vesper UI: Fade");
+            fade.transform.SetParent(p.prologuePanel.transform, false);
+            fade.layer = UILayer;
+            Stretch((RectTransform)fade.transform);
+            Image img = fade.GetComponent<Image>();
+            img.color = Color.black;
+            img.raycastTarget = false;
+            fade.transform.SetAsLastSibling();
+            pso.Update();
+            pso.FindProperty("fadeOverlay").objectReferenceValue = img;
+            pso.ApplyModifiedProperties();
+            Debug.Log("Створено Fade у панелі прологу.");
+        }
+
+        if (p.audioSource == null)
+        {
+            AudioSource src = Undo.AddComponent<AudioSource>(p.gameObject);
+            src.playOnAwake = false;
+            pso.Update();
+            pso.FindProperty("audioSource").objectReferenceValue = src;
+            pso.ApplyModifiedProperties();
+            Debug.Log("Додано AudioSource до прологу.");
+        }
+    }
+
+    private static void EnsureBackground(Canvas canvas)
+    {
+        if (canvas.transform.Find(BackgroundName) != null) return;
+
+        GameObject bg = new GameObject(BackgroundName, typeof(RectTransform), typeof(Image));
+        Undo.RegisterCreatedObjectUndo(bg, "Vesper UI: фон");
+        bg.transform.SetParent(canvas.transform, false);
+        bg.layer = UILayer;
+        Stretch((RectTransform)bg.transform);
+        Image image = bg.GetComponent<Image>();
+        image.color = BackgroundColor;
+        image.preserveAspect = false;
+        image.raycastTarget = false;
+        bg.transform.SetAsFirstSibling();
+        Debug.Log("Створено фон. Перетягніть ілюстрацію меню в поле Source Image об'єкта Background.");
+    }
+
+    // ==================================================================
+    // Пункт меню 3: налаштування ігрового рівня
+    // ==================================================================
+    [MenuItem("Vesper/UI/3. Setup level scene (pause, player, enemies)")]
+    public static void SetupLevelScene()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        GameObject player = GameObject.FindGameObjectWithTag(PlayerTag);
+        if (player == null)
+        {
+            EditorUtility.DisplayDialog("Vesper UI", "У сцені немає об'єкта з тегом Player. Відкрийте ігрову сцену.", "OK");
+            return;
+        }
+
+        TMP_FontAsset font = LoadFont();
+        List<string> done = new List<string>();
+
+        List<EnemyAi> enemies = FindInScene<EnemyAi>();
+
+        // 2. Гравець
+        PlayerStealthCombat combat = player.GetComponent<PlayerStealthCombat>();
+        if (combat == null)
+        {
+            combat = Undo.AddComponent<PlayerStealthCombat>(player);
+            done.Add("PlayerStealthCombat");
+        }
+        SerializedObject combatSo = new SerializedObject(combat);
+        SerializedProperty maskProp = combatSo.FindProperty("obstacleMask");
+        if (maskProp != null && maskProp.intValue == 0)
+        {
+            int mask = LayerMask.GetMask(ObstaclesLayerName);
+            if (mask == 0)
+            {
+                Debug.LogWarning("Шар \"" + ObstaclesLayerName + "\" не існує — obstacleMask не призначено.");
+            }
+            else
+            {
+                maskProp.intValue = mask;
+                combatSo.ApplyModifiedProperties();
+                done.Add("obstacleMask");
+            }
+        }
+
+        PlayerDeath death = player.GetComponent<PlayerDeath>();
+        if (death == null)
+        {
+            death = Undo.AddComponent<PlayerDeath>(player);
+            done.Add("PlayerDeath");
+        }
+        SerializedObject deathSo = new SerializedObject(death);
+        SerializedProperty panelProp = deathSo.FindProperty("gameOverPanel");
+        if (panelProp != null && panelProp.objectReferenceValue == null)
+        {
+            foreach (EnemyAi enemy in enemies)
+            {
+                if (enemy.GameOverPanel != null)
+                {
+                    panelProp.objectReferenceValue = enemy.GameOverPanel;
+                    deathSo.ApplyModifiedProperties();
+                    done.Add("gameOverPanel");
+                    break;
+                }
+            }
+        }
+
+        // 3. Місця для схову
+        int hidingFixed = 0;
+        foreach (HidingSpot spot in FindInScene<HidingSpot>())
+        {
+            if (spot.GetComponent<Collider2D>() != null) continue;
+            BoxCollider2D col = Undo.AddComponent<BoxCollider2D>(spot.gameObject);
+            col.isTrigger = true;
+            hidingFixed++;
+        }
+        if (hidingFixed > 0) done.Add("BoxCollider2D для HidingSpot x" + hidingFixed);
+        Debug.Log("HidingSpot без коллайдера виправлено: " + hidingFixed);
+
+        // 4. RoomInitializer
+        if (FindInScene<RoomInitializer>().Count == 0)
+        {
+            GameObject go = new GameObject("RoomInitializer");
+            Undo.RegisterCreatedObjectUndo(go, "Vesper UI: RoomInitializer");
+            RoomInitializer init = go.AddComponent<RoomInitializer>();
+            GameObject entry = new GameObject("EntryPoint");
+            entry.transform.SetParent(go.transform, false);
+            entry.transform.position = player.transform.position;
+            init.entrySpawnPoint = entry.transform;
+            EditorUtility.SetDirty(init);
+            done.Add("RoomInitializer");
+        }
+
+        // 5. Пауза
+        PauseMenu pauseMenu = null;
+        List<PauseMenu> pauses = FindInScene<PauseMenu>();
+        if (pauses.Count > 0)
+        {
+            pauseMenu = pauses[0];
+        }
+        else
+        {
+            EnsurePrefabsExist();
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PausePrefabPath);
+            if (prefab != null)
+            {
+                GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                Undo.RegisterCreatedObjectUndo(instance, "Vesper UI: PauseMenu");
+                pauseMenu = instance.GetComponent<PauseMenu>();
+                done.Add("PauseMenu");
+            }
+        }
+        if (FindInScene<EventSystem>().Count == 0)
+        {
+            Debug.LogWarning("У сцені немає EventSystem — кнопки не реагуватимуть. Додайте його: Hierarchy → UI → Event System.");
+        }
+
+        // 6. Тексти панелі Game Over
+        int texts = 0;
+        foreach (Button b in FindInScene<Button>())
+        {
+            int count = b.onClick.GetPersistentEventCount();
+            for (int i = 0; i < count; i++)
+            {
+                string method = b.onClick.GetPersistentMethodName(i);
+                if (method == "Respawn") { SetButtonLabel(b, TxtRespawn, font); texts++; break; }
+                if (method == "GoToMainMenu") { SetButtonLabel(b, TxtMainMenu, font); texts++; break; }
+            }
+        }
+
+        List<GameObject> panels = new List<GameObject>();
+        foreach (EnemyAi enemy in enemies)
+        {
+            if (enemy.GameOverPanel != null && !panels.Contains(enemy.GameOverPanel)) panels.Add(enemy.GameOverPanel);
+        }
+        if (panelProp != null && panelProp.objectReferenceValue is GameObject)
+        {
+            GameObject p = (GameObject)panelProp.objectReferenceValue;
+            if (!panels.Contains(p)) panels.Add(p);
+        }
+        foreach (GameObject panel in panels)
+        {
+            foreach (TMP_Text text in panel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (text.GetComponentInParent<Button>() != null) continue;
+                if (string.Equals(text.text, TxtGameOverOld, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    Undo.RecordObject(text, "Vesper UI: заголовок Game Over");
+                    text.text = TxtGameOverNew;
+                    if (font != null) text.font = font;
+                    EditorUtility.SetDirty(text);
+                    texts++;
+                }
+            }
+        }
+        if (texts > 0) done.Add("тексти Game Over x" + texts);
+
+        // 7. Canvas Scaler
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            Canvas canvas = root.GetComponent<Canvas>();
+            if (canvas == null) continue;
+            if (pauseMenu != null && root == pauseMenu.gameObject) continue;
+            CanvasScaler scaler = root.GetComponent<CanvasScaler>();
+            if (scaler == null || scaler.uiScaleMode != CanvasScaler.ScaleMode.ConstantPixelSize) continue;
+            Undo.RecordObject(scaler, "Vesper UI: Canvas Scaler");
+            ConfigureScaler(scaler);
+            EditorUtility.SetDirty(scaler);
+            Debug.Log("Canvas Scaler об'єкта " + root.name + " переведено на Scale With Screen Size 1920x1080.");
+            done.Add("CanvasScaler: " + root.name);
+        }
+
+        // 8. Підсумок
+        EditorSceneManager.MarkSceneDirty(scene);
+        string summary = done.Count > 0 ? string.Join(", ", done.ToArray()) : "нічого нового не потрібно було додавати";
+        Debug.Log("Ігрову сцену налаштовано. Додано/змінено: " + summary + ". Збережіть сцену (Ctrl+S).");
+    }
+
+    // ==================================================================
+    // Допоміжні методи
+    // ==================================================================
+
+    // Знаходить усі компоненти типу T у активній сцені (разом з вимкненими)
+    private static List<T> FindInScene<T>() where T : Component
+    {
+        List<T> result = new List<T>();
+        Scene scene = SceneManager.GetActiveScene();
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            result.AddRange(root.GetComponentsInChildren<T>(true));
+        }
+        return result;
+    }
+
+    private static void EnsurePrefabsExist()
+    {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(SettingsPrefabPath) == null
+            || AssetDatabase.LoadAssetAtPath<GameObject>(ControlsPrefabPath) == null
+            || AssetDatabase.LoadAssetAtPath<GameObject>(PausePrefabPath) == null)
+        {
+            CreateMenuPrefabs();
+        }
+    }
+
+    private static TMP_FontAsset LoadFont()
+    {
+        TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+        if (font == null)
+        {
+            Debug.LogWarning("Шрифт " + FontPath + " не знайдено — використовую шрифт TMP за замовчуванням (кирилиці може не бути).");
+            font = TMP_Settings.defaultFontAsset;
+        }
+        return font;
+    }
+
+    private static void ClearPersistentListeners(Button button)
+    {
+        for (int i = button.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
+        {
+            UnityEventTools.RemovePersistentListener(button.onClick, i);
+        }
+    }
+
+    // Змінює текст і шрифт TMP усередині кнопки
+    private static void SetButtonLabel(Button button, string label, TMP_FontAsset font)
+    {
+        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
+        if (text == null)
+        {
+            Debug.LogWarning("У кнопці " + button.name + " немає TMP-тексту — напис не змінено.");
+            return;
+        }
+        Undo.RecordObject(text, "Vesper UI: напис кнопки");
+        text.text = label;
+        if (font != null) text.font = font;
+        EditorUtility.SetDirty(text);
+    }
+
+    private static void ConfigureScaler(CanvasScaler scaler)
+    {
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = ReferenceResolution;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+    }
+
+    private static void ConfigureVertical(VerticalLayoutGroup vlg)
+    {
+        vlg.spacing = LayoutSpacing;
+        vlg.childAlignment = TextAnchor.MiddleCenter;
+        vlg.childControlWidth = true;
+        vlg.childControlHeight = true;
+        vlg.childForceExpandWidth = false;
+        vlg.childForceExpandHeight = false;
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static void SetLayerRecursive(GameObject go, int layer)
+    {
+        go.layer = layer;
+        foreach (Transform child in go.transform)
+        {
+            SetLayerRecursive(child.gameObject, layer);
+        }
+    }
+
+    // Повноекранна темна панель
+    private static GameObject CreateFullScreenPanel(string name, Transform parent, Color color)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        if (parent != null) go.transform.SetParent(parent, false);
+        Stretch((RectTransform)go.transform);
+        go.GetComponent<Image>().color = color;
+        return go;
+    }
+
+    // Центральний блок (ContentBoxSize) з вертикальним розкладом
+    private static GameObject CreateContentBox(Transform parent)
+    {
+        GameObject box = new GameObject("Content", typeof(RectTransform));
+        box.transform.SetParent(parent, false);
+        RectTransform rect = (RectTransform)box.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = ContentBoxSize;
+        rect.anchoredPosition = Vector2.zero;
+        ConfigureVertical(box.AddComponent<VerticalLayoutGroup>());
+        return box;
+    }
+
+    // Текстова мітка (TMP)
+    private static TextMeshProUGUI CreateLabel(string name, Transform parent, string text, float size,
+        TextAlignmentOptions alignment, TMP_FontAsset font, float preferredWidth, float preferredHeight)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        go.transform.SetParent(parent, false);
+        TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+        tmp.text = text;
+        tmp.fontSize = size;
+        tmp.alignment = alignment;
+        tmp.color = Color.white;
+        tmp.raycastTarget = false;
+        if (font != null) tmp.font = font;
+
+        LayoutElement le = go.AddComponent<LayoutElement>();
+        le.preferredWidth = preferredWidth;
+        le.preferredHeight = preferredHeight;
+        return tmp;
+    }
+
+    // Кнопка вручну: Image + Button + текст
+    private static Button CreateButton(string name, Transform parent, string label, TMP_FontAsset font)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+        go.transform.SetParent(parent, false);
+
+        Image image = go.GetComponent<Image>();
+        image.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        image.type = Image.Type.Sliced;
+        image.color = ButtonColor;
+
+        LayoutElement le = go.GetComponent<LayoutElement>();
+        le.preferredHeight = ButtonHeight;
+        le.preferredWidth = ButtonWidth;
+
+        TextMeshProUGUI text = CreateLabel("Text (TMP)", go.transform, label, ButtonFontSize, TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(text.GetComponent<LayoutElement>());
+        Stretch((RectTransform)text.transform);
+
+        return go.GetComponent<Button>();
+    }
+
+    private static DefaultControls.Resources GetResources()
+    {
+        DefaultControls.Resources r = new DefaultControls.Resources();
+        r.standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        r.background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+        r.inputField = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/InputFieldBackground.psd");
+        r.knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        r.checkmark = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd");
+        r.dropdown = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/DropdownArrow.psd");
+        r.mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd");
+        return r;
+    }
+
+    private static GameObject CreateRow(string name, Transform parent)
+    {
+        GameObject row = new GameObject(name, typeof(RectTransform));
+        row.transform.SetParent(parent, false);
+        HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
+        hlg.spacing = LayoutSpacing;
+        hlg.childAlignment = TextAnchor.MiddleLeft;
+        hlg.childControlWidth = true;
+        hlg.childControlHeight = true;
+        hlg.childForceExpandWidth = false;
+        hlg.childForceExpandHeight = false;
+        LayoutElement le = row.AddComponent<LayoutElement>();
+        le.preferredHeight = RowHeight;
+        le.preferredWidth = RowWidth;
+        return row;
+    }
+
+    // Рядок: мітка + слайдер 0..1
+    private static Slider CreateSliderRow(Transform parent, string label, TMP_FontAsset font)
+    {
+        GameObject row = CreateRow("Row_" + label, parent);
+        CreateLabel("Label", row.transform, label, LabelFontSize, TextAlignmentOptions.Left, font, 320f, RowHeight);
+
+        GameObject sliderGo = DefaultControls.CreateSlider(GetResources());
+        sliderGo.name = "Slider";
+        sliderGo.transform.SetParent(row.transform, false);
+        LayoutElement le = sliderGo.AddComponent<LayoutElement>();
+        le.preferredHeight = 30f;
+        le.flexibleWidth = 1f;
+        le.minWidth = 200f;
+
+        Slider slider = sliderGo.GetComponent<Slider>();
+        slider.minValue = 0f;
+        slider.maxValue = 1f;
+        slider.wholeNumbers = false;
+        slider.value = 1f;
+        return slider;
+    }
+
+    // Рядок: перемикач + мітка
+    private static Toggle CreateToggleRow(Transform parent, string label, TMP_FontAsset font)
+    {
+        GameObject row = CreateRow("Row_" + label, parent);
+
+        GameObject toggleGo = DefaultControls.CreateToggle(GetResources());
+        toggleGo.name = "Toggle";
+        toggleGo.transform.SetParent(row.transform, false);
+
+        // Стандартна легасі-мітка (Text) не підтримує кирилицю шрифту — прибираємо
+        Transform oldLabel = toggleGo.transform.Find("Label");
+        if (oldLabel != null) Object.DestroyImmediate(oldLabel.gameObject);
+
+        LayoutElement le = toggleGo.AddComponent<LayoutElement>();
+        le.preferredWidth = 40f;
+        le.preferredHeight = 40f;
+
+        // Робимо квадратик галочки більшим
+        Transform bg = toggleGo.transform.Find("Background");
+        if (bg != null)
+        {
+            RectTransform bgRect = (RectTransform)bg;
+            bgRect.anchorMin = bgRect.anchorMax = new Vector2(0.5f, 0.5f);
+            bgRect.pivot = new Vector2(0.5f, 0.5f);
+            bgRect.sizeDelta = new Vector2(40f, 40f);
+            bgRect.anchoredPosition = Vector2.zero;
+        }
+
+        CreateLabel("Label", row.transform, label, LabelFontSize, TextAlignmentOptions.Left, font, 560f, RowHeight);
+        return toggleGo.GetComponent<Toggle>();
+    }
+}
