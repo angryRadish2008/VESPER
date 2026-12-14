@@ -124,6 +124,11 @@ public class EnemyAi : MonoBehaviour
         {
             FacingDirection = startFacing.normalized;
         }
+        // Пасивний ворог (глава культу) нікого не шукає — конус зору не потрібен
+        if (passive && fieldOfView != null)
+        {
+            fieldOfView.gameObject.SetActive(false);
+        }
         desiredFacing = FacingDirection;
 
         if (string.IsNullOrEmpty(enemyID))
