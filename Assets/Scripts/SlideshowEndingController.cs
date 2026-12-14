@@ -7,12 +7,14 @@ using UnityEngine.UI;
 
 public class SlideshowEndingController : MonoBehaviour
 {
+    [Serializable]
     public struct EndingSlide
     {
         public Sprite illustration;
         public string storyText;
     }
 
+    [Serializable]
     public class EndingRoute
     {
         public string endingName;

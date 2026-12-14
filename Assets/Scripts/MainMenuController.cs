@@ -1,8 +1,8 @@
-using System.IO;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+// Головне меню. Від SaveManager не залежить (його в сцені меню немає) —
+// працює тільки через SaveSystem.
 public class MainMenuController : MonoBehaviour
 {
     public string newGameSceneName = "Church_Level1";
@@ -11,16 +11,16 @@ public class MainMenuController : MonoBehaviour
     public GameObject settingsPanel;
     public GameObject controlsPanel;
     public Slider masterVolumeSlider;
-    private string saveFilePath => Path.Combine(Application.persistentDataPath, "savegame.json");
+
+    [Tooltip("Пролог перед новою грою. Якщо порожньо — одразу завантажиться newGameSceneName.")]
+    public SlideshowPrologue prologue;
 
     private void Start()
     {
         Time.timeScale = 1f;
-        bool saveFileExists = File.Exists(saveFilePath);
-        if (continueButton != null)
-        {
-            continueButton.interactable = saveFileExists;
-        }
+        SaveSystem.Pending = null;
+
+        RefreshContinueButton();
 
         if (masterVolumeSlider != null)
         {
@@ -33,38 +33,60 @@ public class MainMenuController : MonoBehaviour
         ShowMainMenu();
     }
 
-    public void OnStartNewGame()
+    private void Update()
     {
-        if (File.Exists(saveFilePath))
+        // Esc закриває "Налаштування" / "Керування" і повертає до кнопок меню
+        if (Input.GetKeyDown(KeyCode.Escape) && IsSubPanelOpen())
         {
-            File.Delete(saveFilePath);
+            ShowMainMenu();
         }
-        
-        SceneManager.LoadScene(newGameSceneName);
     }
 
-    public void OnContinueGame()
+    // Кнопка "Продовжити" активна, тільки якщо є файл збереження
+    public void RefreshContinueButton()
     {
-        if (!File.Exists(saveFilePath)) return;
-
-        if (SaveManager.Instance != null)
+        if (continueButton != null)
         {
-            SaveManager.Instance.LoadGame();
+            continueButton.interactable = SaveSystem.SaveFileExists();
+        }
+    }
+
+    // Кнопка "Нова гра"
+    public void OnStartNewGame()
+    {
+        SaveSystem.DeleteSave();
+        SaveSystem.Pending = null;
+
+        if (prologue != null)
+        {
+            if (mainButtonsPanel != null) mainButtonsPanel.SetActive(false);
+            prologue.StartPrologue();
         }
         else
         {
-            string json = File.ReadAllText(saveFilePath);
-            SceneManager.LoadScene(newGameSceneName);
+            SaveSystem.LoadSceneWithData(newGameSceneName, null);
         }
     }
 
+    // Кнопка "Продовжити"
+    public void OnContinueGame()
+    {
+        if (!SaveSystem.ContinueFromSave())
+        {
+            // Файл пошкоджений або сцени немає в Build Settings — вимикаємо кнопку
+            if (continueButton != null) continueButton.interactable = false;
+        }
+    }
+
+    // Кнопка "Налаштування"
     public void OnSettingsButton()
     {
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(false);
-        if (settingsPanel != null) settingsPanel.SetActive(false);
-        if (controlsPanel != null) controlsPanel.SetActive(true);
+        if (settingsPanel != null) settingsPanel.SetActive(true);
+        if (controlsPanel != null) controlsPanel.SetActive(false);
     }
 
+    // Кнопка "Керування"
     public void OnControlsButton()
     {
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(false);
@@ -72,6 +94,7 @@ public class MainMenuController : MonoBehaviour
         if (controlsPanel != null) controlsPanel.SetActive(true);
     }
 
+    // Кнопки "Назад" у панелях
     public void ShowMainMenu()
     {
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(true);
@@ -86,9 +109,16 @@ public class MainMenuController : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    // Кнопка "Вихід"
     public void OnQuitGame()
     {
-        Debug.Log("Quitting game...");
+        Debug.Log("Вихід з гри...");
         Application.Quit();
+    }
+
+    private bool IsSubPanelOpen()
+    {
+        return (settingsPanel != null && settingsPanel.activeSelf)
+            || (controlsPanel != null && controlsPanel.activeSelf);
     }
 }

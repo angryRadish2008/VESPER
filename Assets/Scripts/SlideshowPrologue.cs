@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 public class SlideshowPrologue : MonoBehaviour
 {
+    [Serializable]
     public struct PrologueSlide
     {
         public Sprite illustration;
