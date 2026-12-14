@@ -21,8 +21,25 @@ public class HidingSpot : MonoBehaviour
     {
         if ((playerInRange || (playerState != null && playerState.isHidden)) && Input.GetKeyDown(KeyCode.E))
         {
+            if (playerState != null && !playerState.isHidden && !CanHideNow())
+            {
+                return;
+            }
             ToggleHide();
         }
+    }
+
+    // Не ховаємо гравця, якщо він зараз б'є ворога / мертвий,
+    // або поруч є ворог, якого можна вбити (тоді E — це удар).
+    bool CanHideNow()
+    {
+        PlayerController controller = playerState.GetComponent<PlayerController>();
+        if (controller != null && controller.IsControlLocked) return false;
+
+        PlayerStealthCombat combat = playerState.GetComponent<PlayerStealthCombat>();
+        if (combat != null && (combat.IsBusy || combat.HasTakedownTarget())) return false;
+
+        return true;
     }
 
     void ToggleHide()

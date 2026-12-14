@@ -74,10 +74,10 @@ public static class SaveSystem
                 return null;
             }
 
-            if (saveData.activatedObjectIDs == null)
-            {
-                saveData.activatedObjectIDs = new List<string>();
-            }
+            // Старі збереження можуть не мати нових списків — створюємо порожні
+            if (saveData.activatedObjectIDs == null) saveData.activatedObjectIDs = new List<string>();
+            if (saveData.knownEnemyIDs == null) saveData.knownEnemyIDs = new List<string>();
+            if (saveData.killedEnemyIDs == null) saveData.killedEnemyIDs = new List<string>();
 
             Debug.Log("Гру завантажено: " + SaveFilePath);
             return saveData;

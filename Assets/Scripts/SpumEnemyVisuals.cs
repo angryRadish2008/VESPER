@@ -1,13 +1,29 @@
 using UnityEngine;
 
+// Анімація ворога: поворот ліворуч/праворуч, ходьба, удар, смерть.
+// Назви параметрів за замовчуванням — як у контролері SPUM (SPUMController).
+// Для іншого Animator (наприклад, на спрайтах зомбі) достатньо змінити назви параметрів в Inspector.
 public class SpumEnemyVisuals : MonoBehaviour
 {
     [SerializeField] private Animator spumAnimator;
+    [Tooltip("Об'єкт, який віддзеркалюється по X. Якщо порожньо — об'єкт аніматора")]
     [SerializeField] private Transform visualRoot;
+    [Tooltip("Ворог, якого показуємо. Якщо порожньо — шукається серед батьків аніматора")]
+    [SerializeField] private EnemyAi enemy;
+
+    [Header("Напрямок")]
+    [Tooltip("SPUM-персонажі за замовчуванням дивляться ВЛІВО. Зніміть галочку, якщо ваш спрайт дивиться вправо")]
+    [SerializeField] private bool spriteFacesLeft = true;
+
+    [Header("Параметри Animator")]
     [SerializeField] private string moveBoolParameterName = "1_Move";
+    [SerializeField] private string attackTriggerName = "2_Attack";
+    [SerializeField] private string deathTriggerName = "4_Death";
+    [Tooltip("Bool, який тримає ворога в стані смерті (у SPUM — isDeath). Можна лишити порожнім")]
+    [SerializeField] private string deathBoolName = "isDeath";
 
     private Vector3 lastPos;
-    private float baseScaleX;
+    private float baseScaleX = 1f;
 
     private void Awake()
     {
@@ -23,30 +39,86 @@ public class SpumEnemyVisuals : MonoBehaviour
                 baseScaleX = 1f;
             }
         }
-        lastPos = transform.position;
+
+        if (enemy == null && spumAnimator != null)
+        {
+            enemy = spumAnimator.GetComponentInParent<EnemyAi>();
+        }
+        if (enemy == null)
+        {
+            enemy = GetComponentInParent<EnemyAi>();
+        }
+        if (enemy == null)
+        {
+            Debug.LogWarning("SpumEnemyVisuals: не знайдено EnemyAi. Вкажіть поле Enemy в Inspector.", this);
+        }
+
+        // Рух рахуємо за позицією ворога (раніше бралася позиція цього об'єкта, а він не рухається)
+        lastPos = enemy != null ? enemy.transform.position : transform.position;
+    }
+
+    private void OnEnable()
+    {
+        if (enemy != null)
+        {
+            enemy.OnAttack += PlayAttack;
+            enemy.OnDeath += PlayDeath;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (enemy != null)
+        {
+            enemy.OnAttack -= PlayAttack;
+            enemy.OnDeath -= PlayDeath;
+        }
     }
 
     private void LateUpdate()
     {
-        Vector3 delta = transform.position - lastPos;
-        lastPos = transform.position;
-        if (visualRoot != null && Mathf.Abs(delta.x) > 0.0001f)
+        if (enemy == null || spumAnimator == null || !spumAnimator.isActiveAndEnabled) return;
+
+        Vector3 currentPos = enemy.transform.position;
+        Vector3 delta = currentPos - lastPos;
+        lastPos = currentPos;
+
+        if (enemy.IsDead)
         {
-            Vector3 scale = visualRoot.localScale;
-            scale.x = delta.x < 0f ? -baseScaleX : baseScaleX;
-            visualRoot.localScale = scale;
+            AnimatorParams.SetBool(spumAnimator, moveBoolParameterName, false);
+            return;
         }
 
-        if (spumAnimator != null && !string.IsNullOrEmpty(moveBoolParameterName))
-        {
-            bool isMoving = delta.sqrMagnitude > 0.000001f;
-            spumAnimator.SetBool(moveBoolParameterName, isMoving);
-        }
+        UpdateFacing(enemy.FacingDirection);
+
+        bool isMoving = delta.sqrMagnitude > 0.000001f;
+        AnimatorParams.SetBool(spumAnimator, moveBoolParameterName, isMoving);
     }
 
-    private void PlayAttack(string attackTriggerOrState = "2_Attack")
+    private void UpdateFacing(Vector2 facing)
     {
-        if (spumAnimator == null) return;
-        spumAnimator.SetTrigger(attackTriggerOrState);
+        // Коли ворог дивиться майже вгору чи вниз — лишаємо попередній поворот
+        if (visualRoot == null || Mathf.Abs(facing.x) < 0.1f) return;
+
+        bool lookRight = facing.x > 0f;
+        // Якщо спрайт за замовчуванням дивиться вліво, то щоб дивитися вправо, його треба віддзеркалити
+        float sign = (lookRight == spriteFacesLeft) ? -1f : 1f;
+
+        Vector3 scale = visualRoot.localScale;
+        scale.x = sign * baseScaleX;
+        visualRoot.localScale = scale;
+    }
+
+    private void PlayAttack()
+    {
+        if (enemy != null) UpdateFacing(enemy.FacingDirection);
+        AnimatorParams.SetTrigger(spumAnimator, attackTriggerName);
+    }
+
+    private void PlayDeath()
+    {
+        AnimatorParams.SetBool(spumAnimator, moveBoolParameterName, false);
+        AnimatorParams.SetBool(spumAnimator, deathBoolName, true);
+        AnimatorParams.SetTrigger(spumAnimator, deathTriggerName);
     }
 }

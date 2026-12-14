@@ -21,6 +21,13 @@ public class GameSaveData
     public int totalEnemiesCount;
     public float faithLevel = 50f;
 
+    // ID усіх ворогів, яких гравець уже зустрів (це "всього ворогів" для відсотка вбивств)
+    public List<string> knownEnemyIDs = new List<string>();
+    // ID убитих ворогів: після завантаження вони не з'являться знову
+    public List<string> killedEnemyIDs = new List<string>();
+    // Чи вбито главу культу (потрібно для вибору кінцівки)
+    public bool cultLeaderKilled;
+
     // ID активованих об'єктів (перемикачі, ключі, записки тощо)
     public List<string> activatedObjectIDs = new List<string>();
 }

@@ -13,9 +13,18 @@ public class SaveManager : MonoBehaviour
     public Transform playerTransform;
     public HashSet<string> activatedIDs = new HashSet<string>();
 
+    // Лічильники вбивств. Рахуються автоматично з ID ворогів (див. RegisterEnemy / RegisterKill),
+    // у Inspector вони лише для перегляду.
     public int killedEnemies = 0;
     public int totalEnemies = 0;
     public float faithLevel = 50f;
+    public bool cultLeaderKilled = false;
+
+    public HashSet<string> knownEnemyIDs = new HashSet<string>();
+    public HashSet<string> killedEnemyIDs = new HashSet<string>();
+
+    // Відсоток убитих ворогів від усіх зустрінутих (0–100)
+    public float KillPercent => totalEnemies > 0 ? 100f * killedEnemies / totalEnemies : 0f;
 
     [Header("Швидке збереження (зручно для перевірки)")]
     public bool enableQuickSave = true;
@@ -78,9 +87,43 @@ public class SaveManager : MonoBehaviour
             killCount = killedEnemies,
             totalEnemiesCount = totalEnemies,
             faithLevel = faithLevel,
-            activatedObjectIDs = new List<string>(activatedIDs)
+            activatedObjectIDs = new List<string>(activatedIDs),
+            knownEnemyIDs = new List<string>(knownEnemyIDs),
+            killedEnemyIDs = new List<string>(killedEnemyIDs),
+            cultLeaderKilled = cultLeaderKilled
         };
         return saveData;
+    }
+
+    // Ворог повідомляє, що він є у сцені (викликає EnemyAi.Start).
+    public void RegisterEnemy(string enemyID)
+    {
+        if (string.IsNullOrEmpty(enemyID)) return;
+
+        knownEnemyIDs.Add(enemyID);
+        totalEnemies = knownEnemyIDs.Count;
+    }
+
+    // Ворога вбито (викликає EnemyAi у момент удару гравця).
+    public void RegisterKill(string enemyID, bool isCultLeader)
+    {
+        if (string.IsNullOrEmpty(enemyID)) return;
+
+        RegisterEnemy(enemyID);
+        killedEnemyIDs.Add(enemyID);
+        killedEnemies = killedEnemyIDs.Count;
+
+        if (isCultLeader)
+        {
+            cultLeaderKilled = true;
+        }
+
+        Debug.Log("Вбито ворога " + enemyID + ". Усього вбито: " + killedEnemies + " з " + totalEnemies + " (" + KillPercent.ToString("0") + "%).");
+    }
+
+    public bool IsEnemyKilled(string enemyID)
+    {
+        return !string.IsNullOrEmpty(enemyID) && killedEnemyIDs.Contains(enemyID);
     }
 
     public void SaveGame()
@@ -140,10 +183,13 @@ public class SaveManager : MonoBehaviour
             return;
         }
 
-        killedEnemies = saveData.killCount;
-        totalEnemies = saveData.totalEnemiesCount;
         faithLevel = saveData.faithLevel;
+        cultLeaderKilled = saveData.cultLeaderKilled;
         activatedIDs = new HashSet<string>(saveData.activatedObjectIDs ?? new List<string>());
+        knownEnemyIDs = new HashSet<string>(saveData.knownEnemyIDs ?? new List<string>());
+        killedEnemyIDs = new HashSet<string>(saveData.killedEnemyIDs ?? new List<string>());
+        killedEnemies = killedEnemyIDs.Count;
+        totalEnemies = knownEnemyIDs.Count;
 
         if (saveData.hasPlayerPosition && playerTransform != null)
         {
