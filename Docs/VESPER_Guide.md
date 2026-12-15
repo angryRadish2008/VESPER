@@ -3,21 +3,34 @@
 Двухмерный психологический хоррор со стелсом и видом сверху. Unity 6000.3, URP 2D.
 Код написан так, чтобы почти всё собиралось пунктами меню **Vesper** в редакторе, без ручной расстановки объектов.
 
-## 1. Первый запуск: что нажать в Unity (по порядку)
+## 1. Первый запуск: что нажать в Unity
 
 1. Открыть проект в Unity Hub (версия **6000.3.24f1**). Дождаться импорта, затем открыть **Window → General → Console**.
    Красных ошибок быть не должно.
-2. **Vesper → Setup → Player combat animations (Punch, Death)**: анимации удара и смерти игрока.
-3. **Vesper → UI → 1. Create menu prefabs**: панели настроек, паузы, подсказок и записок.
-4. **Vesper → Build Levels → Build all three acts**: строит три акта по картам (подробнее в разделе 4).
+2. **Vesper → ★ Setup whole project (one click)** → «Так, зібрати». Около минуты. Делает всё по порядку:
+   анимации удара и смерти игрока, префабы меню, три акта по картам, главное меню (кнопки, фон, музыка, пролог),
+   сцену Final (три концовки с иллюстрациями), звуки во всех сценах, Build Settings.
+   В конце окно с отчётом и числом ошибок в Console.
+3. **Vesper → Test → Run smoke test (Play Mode, about 1 minute)**: игра сама проходит меню, пролог, три акта,
+   смерть игрока и концовку и пишет отчёт (окно + файл `Logs/VesperSmokeTest.txt`). Во время проверки ничего не трогать.
+4. Открыть сцену **MainMenu** → Play.
+
+Повторный запуск шага 2 безопасен: заново собираются три акта, а иллюстрации, звуки и картинки,
+которые вы поставили вручную, не заменяются (заполняются только пустые поля).
+
+<details><summary>То же самое по отдельным пунктам меню (если нужно пересобрать что-то одно)</summary>
+
+1. **Vesper → Setup → Player combat animations (Punch, Death)**: анимации удара и смерти игрока.
+2. **Vesper → UI → 1. Create menu prefabs**: панели настроек, паузы, подсказок и записок.
+3. **Vesper → Build Levels → Build all three acts**: три акта по картам (раздел 4).
    Исходная тестовая сцена сохраняется как `Church_Level1_Sandbox.unity`.
-5. **Vesper → Story → Fill prologue AND endings**: вписывает тексты пролога и трёх концовок.
-6. Открыть **MainMenu** → **Vesper → UI → 2. Setup main menu scene** → Ctrl+S.
-7. Открыть **Final** → **Vesper → UI → 4. Setup ending scene (Final)** → Ctrl+S.
-8. В сценах **MainMenu** и **Final**: **Vesper → Audio → Add Audio Manager to scene** → Ctrl+S
-   (в три акта генератор уровней добавляет его сам). Звуки и музыку перетащить в префаб
-   `Assets/Prefabs/Audio/AudioManager` и в объект `SceneMusic` каждой сцены.
-9. Открыть **MainMenu** → Play.
+4. **Vesper → Story → Fill prologue AND endings**: тексты и иллюстрации пролога и трёх концовок.
+5. Открыть **MainMenu** → **Vesper → UI → 2. Setup main menu scene** → Ctrl+S.
+6. Открыть **Final** → **Vesper → UI → 4. Setup ending scene (Final)** → Ctrl+S.
+7. В сценах **MainMenu** и **Final**: **Vesper → Audio → Add Audio Manager to scene**,
+   затем **Vesper → Content → Apply generated sounds and pictures to current scene** → Ctrl+S.
+
+</details>
 
 ## 2. Управление
 
@@ -85,14 +98,25 @@
 | Звук и настройки | `AudioManager`, `SceneMusic`, `VolumeChannel`, `GameSettings` |
 
 Редакторные утилиты (`Assets/Editor`): `VesperAnimationTools`, `VesperPlayerAnimatorSetup`, `VesperUIBuilder`, `VesperLevelTools`,
-`VesperLevelBuilder`, `VesperAtmosphereTools`, `VesperStoryTools`.
+`VesperLevelBuilder`, `VesperAtmosphereTools`, `VesperStoryTools`, `VesperContentTools` (контент и сборка одной кнопкой),
+`VesperSmokeTest` (автопроверка в Play Mode).
 
-## 6. Чего не хватает (нужен контент)
+## 6. Контент: картинки и звуки
 
-- **Звуки и музыка**: в проекте нет ни одного аудиофайла, все слоты готовы.
-- **Иллюстрации** пролога и концовок, фон главного меню. После заполнения текстов Console подсказывает, какая картинка в какой слайд.
-- **Спрайты** рычага, ключа, двери, записки, батарейки и алтаря. Сейчас это цветные прямоугольники:
-  замените `Sprite` у дочернего объекта `Visual` (у двери — `Blocker`).
+Всё сгенерировано скриптами, без сторонних ассетов, поэтому авторских прав нет.
+Скрипты (Python 3, numpy, Pillow, ffmpeg) лежат в `Tools/ContentGen`, их можно перезапустить: результат каждый раз тот же.
+
+| Папка | Что внутри |
+|---|---|
+| `Assets/Art/Generated/Sprites` | рычаг (вкл/выкл), ключ, записка, плакат, журнал, батарейка, свеча, дверь, алтарь (16 px = 1 клетка) |
+| `Assets/Art/Generated/Illustrations` | фон меню; пролог: окно под дождём (6 кадров анимации), комната с листовкой, стол; концовки: Наставник у алтаря, алтарь, город на рассвете, полиция у церкви, палата |
+| `Assets/Audio/Generated/Music` | музыка меню, трёх актов и концовки (петли по 60 с) |
+| `Assets/Audio/Generated/Ambient` | дождь, ветер, хор, подземелье (петли по 40 с) |
+| `Assets/Audio/Generated/SFX` | шаги (обычные и тихие), «заметили», тревога, удары, смерти, рычаг, дверь, ключ, бумага, батарейка, фонарь |
+
+Настройки импорта (пиксели без размытия, сжатие звука) ставятся сами: `VesperContentImporter` в `Assets/Editor/VesperContentTools.cs`.
+Чтобы заменить картинку или звук своим, перетащите файл в нужное поле в Inspector; сборка его больше не тронет.
+Какая музыка в какой сцене: словарь `SceneAudio` в `VesperContentTools.cs`.
 
 ## 7. Если что-то не работает
 
@@ -102,3 +126,7 @@
 - **Переход в следующий акт не работает**: сцены нет в Build Profiles. Выполнить **Vesper → Build Levels → Update Build Settings**.
 - **Сцена не потемнела**: Main Camera → Rendering → включить **Post Processing**.
 - **Вместо букв квадраты**: у текста выбрать Font Asset → **GNF**.
+- **Smoke test пишет [FAIL]**: откройте `Logs/VesperSmokeTest.txt`. Каждая строка — одна проверка; в конце список красных ошибок
+  из Console с указанием, в какой части игры они появились.
+- **Звук слишком громкий или тихий**: громкость музыки и фона в объекте `SceneMusic` сцены, игровых звуков — в префабе
+  `Assets/Prefabs/Audio/AudioManager` (поле Volume у каждого звука), шагов — в компоненте `Footsteps` игрока.
