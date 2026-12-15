@@ -369,14 +369,14 @@ public static class VesperUIBuilder
         List<MainMenuController> controllers = FindInScene<MainMenuController>();
         if (controllers.Count == 0)
         {
-            EditorUtility.DisplayDialog("Vesper UI", "У поточній сцені немає MainMenuController. Відкрийте сцену MainMenu і спробуйте ще раз.", "OK");
+            VesperDialogs.Show("Vesper UI", "У поточній сцені немає MainMenuController. Відкрийте сцену MainMenu і спробуйте ще раз.", "OK");
             return;
         }
         MainMenuController controller = controllers[0];
 
         if (controller.mainButtonsPanel == null)
         {
-            EditorUtility.DisplayDialog("Vesper UI", "У MainMenuController не призначено поле Main Buttons Panel. Призначте його і спробуйте ще раз.", "OK");
+            VesperDialogs.Show("Vesper UI", "У MainMenuController не призначено поле Main Buttons Panel. Призначте його і спробуйте ще раз.", "OK");
             return;
         }
 
@@ -385,7 +385,7 @@ public static class VesperUIBuilder
         Canvas canvas = controller.mainButtonsPanel.GetComponentInParent<Canvas>();
         if (canvas == null)
         {
-            EditorUtility.DisplayDialog("Vesper UI", "Main Buttons Panel не лежить усередині Canvas.", "OK");
+            VesperDialogs.Show("Vesper UI", "Main Buttons Panel не лежить усередині Canvas.", "OK");
             return;
         }
         canvas = canvas.rootCanvas;
@@ -589,7 +589,7 @@ public static class VesperUIBuilder
         GameObject player = GameObject.FindGameObjectWithTag(PlayerTag);
         if (player == null)
         {
-            EditorUtility.DisplayDialog("Vesper UI", "У сцені немає об'єкта з тегом Player. Відкрийте ігрову сцену.", "OK");
+            VesperDialogs.Show("Vesper UI", "У сцені немає об'єкта з тегом Player. Відкрийте ігрову сцену.", "OK");
             return;
         }
 
@@ -779,7 +779,7 @@ public static class VesperUIBuilder
         List<SlideshowEndingController> endings = FindInScene<SlideshowEndingController>();
         if (endings.Count == 0)
         {
-            EditorUtility.DisplayDialog("Vesper UI", "У поточній сцені немає SlideshowEndingController. Відкрийте сцену Final і спробуйте ще раз.", "OK");
+            VesperDialogs.Show("Vesper UI", "У поточній сцені немає SlideshowEndingController. Відкрийте сцену Final і спробуйте ще раз.", "OK");
             return;
         }
         SlideshowEndingController ending = endings[0];

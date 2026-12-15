@@ -39,7 +39,7 @@ public static class VesperPlayerAnimatorSetup
         if (controller == null)
         {
             Debug.LogError("Не знайдено Animator Controller: " + ControllerPath);
-            EditorUtility.DisplayDialog("Vesper", "Не знайдено Animator Controller:\n" + ControllerPath, "OK");
+            VesperDialogs.Show("Vesper", "Не знайдено Animator Controller:\n" + ControllerPath, "OK");
             return;
         }
 
@@ -55,7 +55,7 @@ public static class VesperPlayerAnimatorSetup
             deathRight == null || deathLeft == null)
         {
             Debug.LogError("Не вдалося створити всі анімації: перевірте шляхи до спрайт-листів.");
-            EditorUtility.DisplayDialog("Vesper", "Не вдалося створити всі анімації. Дивіться Console.", "OK");
+            VesperDialogs.Show("Vesper", "Не вдалося створити всі анімації. Дивіться Console.", "OK");
             return;
         }
 
@@ -76,7 +76,7 @@ public static class VesperPlayerAnimatorSetup
         if (idleState == null)
         {
             Debug.LogError("Не знайдено стан Idle у контролері.");
-            EditorUtility.DisplayDialog("Vesper", "Не знайдено стан Idle у контролері.", "OK");
+            VesperDialogs.Show("Vesper", "Не знайдено стан Idle у контролері.", "OK");
             return;
         }
 
@@ -140,7 +140,7 @@ public static class VesperPlayerAnimatorSetup
         AssetDatabase.SaveAssets();
 
         Debug.Log("Анімації Punch і Death успішно додано до " + ControllerPath);
-        EditorUtility.DisplayDialog("Vesper", "Готово! Анімації Punch і Death додано до Player.controller.", "OK");
+        VesperDialogs.Show("Vesper", "Готово! Анімації Punch і Death додано до Player.controller.", "OK");
     }
 
     // Створює кліп зі спрайт-листа (без зациклення)

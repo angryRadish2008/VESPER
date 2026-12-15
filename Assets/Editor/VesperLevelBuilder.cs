@@ -257,7 +257,7 @@ public static class VesperLevelBuilder
         if (System.IO.File.Exists(OriginalScene))
             EditorSceneManager.OpenScene(OriginalScene, OpenSceneMode.Single);
 
-        EditorUtility.DisplayDialog("Vesper — рівні зібрано",
+        VesperDialogs.Show("Vesper — рівні зібрано",
             s1 + "\n" + s2 + "\n" + s3 + "\n\nBuild Settings оновлено. Відкрито Church_Level1.", "Добре");
     }
 
@@ -274,7 +274,7 @@ public static class VesperLevelBuilder
     public static void UpdateBuildSettingsMenu()
     {
         UpdateBuildSettings();
-        EditorUtility.DisplayDialog("Vesper", "Build Settings оновлено.", "Добре");
+        VesperDialogs.Show("Vesper", "Build Settings оновлено.", "Добре");
     }
 
     private static void BuildSingle(int act, string sceneName)
@@ -286,12 +286,12 @@ public static class VesperLevelBuilder
         EnsurePrefabs();
         string summary = BuildAct(GetAct(act));
         UpdateBuildSettings();
-        EditorUtility.DisplayDialog("Vesper — рівень зібрано", summary, "Добре");
+        VesperDialogs.Show("Vesper — рівень зібрано", summary, "Добре");
     }
 
     private static bool Confirm(string what)
     {
-        return EditorUtility.DisplayDialog("Vesper — збірка рівнів",
+        return VesperDialogs.Show("Vesper — збірка рівнів",
             "Буде ПЕРЕЗІБРАНО " + what + ". Старий вміст цих сцен буде втрачено.\n\n" +
             "Оригінальна пісочниця зберігається як Church_Level1_Sandbox.unity.\n\nПродовжити?",
             "Так, зібрати", "Скасувати");
@@ -306,7 +306,7 @@ public static class VesperLevelBuilder
 
         if (!System.IO.File.Exists(OriginalScene))
         {
-            EditorUtility.DisplayDialog("Vesper — помилка",
+            VesperDialogs.Show("Vesper — помилка",
                 "Не знайдено ні Church_Level1.unity, ні Church_Level1_Sandbox.unity. Збірку скасовано.", "Добре");
             return false;
         }

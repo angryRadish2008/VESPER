@@ -54,7 +54,7 @@ public static class VesperStoryTools
             EditorSceneManager.OpenScene(current, OpenSceneMode.Single);
         }
 
-        EditorUtility.DisplayDialog("Vesper Story",
+        VesperDialogs.Show("Vesper Story",
             filled == 2 ? "Пролог (MainMenu) і три кінцівки (Final) заповнено текстами.\nПідказки, які ілюстрації куди поставити, — у Console."
                         : "Заповнено сцен: " + filled + " з 2. Перевірте, що в MainMenu є SlideshowPrologue, а у Final — SlideshowEndingController.",
             "OK");
@@ -69,7 +69,7 @@ public static class VesperStoryTools
         SlideshowPrologue prologue = FindInScene<SlideshowPrologue>();
         if (prologue == null)
         {
-            EditorUtility.DisplayDialog("Vesper Story", "У відкритій сцені немає SlideshowPrologue. Відкрийте сцену MainMenu.", "OK");
+            VesperDialogs.Show("Vesper Story", "У відкритій сцені немає SlideshowPrologue. Відкрийте сцену MainMenu.", "OK");
             return;
         }
 
@@ -91,7 +91,7 @@ public static class VesperStoryTools
         SlideshowEndingController ending = FindInScene<SlideshowEndingController>();
         if (ending == null)
         {
-            EditorUtility.DisplayDialog("Vesper Story", "У відкритій сцені немає SlideshowEndingController. Відкрийте сцену Final.", "OK");
+            VesperDialogs.Show("Vesper Story", "У відкритій сцені немає SlideshowEndingController. Відкрийте сцену Final.", "OK");
             return;
         }
 
@@ -194,7 +194,7 @@ public static class VesperStoryTools
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
         File.WriteAllText(fullPath, md.ToString(), new UTF8Encoding(false));
         Debug.Log("Vesper Story: тексти збережено у файл " + fullPath);
-        EditorUtility.RevealInFinder(fullPath);
+        if (!Application.isBatchMode) EditorUtility.RevealInFinder(fullPath);
     }
 
     // ==================================================================
