@@ -483,12 +483,20 @@ public static class VesperLevelBuilder
         string sceneName = System.IO.Path.GetFileNameWithoutExtension(spec.scenePath);
 
         // 1. Копіюємо шаблон у цільову сцену.
-        // Відкриту сцену видаляти не можна — спершу відкриваємо порожню
+        // Відкриту сцену перезаписувати не можна — спершу відкриваємо порожню
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        if (System.IO.File.Exists(spec.scenePath) && spec.scenePath != TemplateScene)
-            AssetDatabase.DeleteAsset(spec.scenePath);
-        AssetDatabase.CopyAsset(TemplateScene, spec.scenePath);
-        AssetDatabase.Refresh();
+        if (System.IO.File.Exists(spec.scenePath))
+        {
+            // Сцена вже є: замінюємо лише вміст файлу .unity, а .meta лишається.
+            // Так у сцени зберігається GUID (посилання на неї не ламаються, у git менше змін).
+            System.IO.File.Copy(TemplateScene, spec.scenePath, true);
+            AssetDatabase.ImportAsset(spec.scenePath, ImportAssetOptions.ForceUpdate);
+        }
+        else
+        {
+            AssetDatabase.CopyAsset(TemplateScene, spec.scenePath);
+            AssetDatabase.Refresh();
+        }
         Scene scene = EditorSceneManager.OpenScene(spec.scenePath, OpenSceneMode.Single);
 
         BuildContext ctx = new BuildContext { spec = spec, sceneName = sceneName };
