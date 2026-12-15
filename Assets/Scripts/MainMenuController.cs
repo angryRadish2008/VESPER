@@ -1,70 +1,98 @@
-using System.IO;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+// Головне меню. Від SaveManager не залежить (його в сцені меню немає) —
+// працює тільки через SaveSystem.
 public class MainMenuController : MonoBehaviour
 {
     public string newGameSceneName = "Church_Level1";
     public Button continueButton;
     public GameObject mainButtonsPanel;
+    [Tooltip("Панель налаштувань (краще з компонентом SettingsPanelUI)")]
     public GameObject settingsPanel;
+    [Tooltip("Панель з описом керування (краще з компонентом MenuPanel)")]
     public GameObject controlsPanel;
+    [Tooltip("Старий повзунок гучності. Не потрібен, якщо панель налаштувань має SettingsPanelUI.")]
     public Slider masterVolumeSlider;
-    private string saveFilePath => Path.Combine(Application.persistentDataPath, "savegame.json");
+
+    [Tooltip("Пролог перед новою грою. Якщо порожньо — одразу завантажиться newGameSceneName.")]
+    public SlideshowPrologue prologue;
 
     private void Start()
     {
         Time.timeScale = 1f;
-        bool saveFileExists = File.Exists(saveFilePath);
-        if (continueButton != null)
-        {
-            continueButton.interactable = saveFileExists;
-        }
+        SaveSystem.Pending = null;
+
+        RefreshContinueButton();
 
         if (masterVolumeSlider != null)
         {
-            float savedVolume = PlayerPrefs.GetFloat("MasterVolume", 1f);
-            masterVolumeSlider.value = savedVolume;
-            AudioListener.volume = savedVolume;
+            masterVolumeSlider.SetValueWithoutNotify(GameSettings.MasterVolume);
             masterVolumeSlider.onValueChanged.AddListener(SetMasterVolume);
         }
+
+        // Кнопка "Назад" у панелі (MenuPanel.Close) повертає до кнопок меню
+        SubscribeBack(settingsPanel);
+        SubscribeBack(controlsPanel);
 
         ShowMainMenu();
     }
 
-    public void OnStartNewGame()
+    private void Update()
     {
-        if (File.Exists(saveFilePath))
+        // Esc закриває "Налаштування" / "Керування" і повертає до кнопок меню
+        if (Input.GetKeyDown(KeyCode.Escape) && IsSubPanelOpen())
         {
-            File.Delete(saveFilePath);
+            ShowMainMenu();
+            GameSettings.Save();
         }
-        
-        SceneManager.LoadScene(newGameSceneName);
     }
 
-    public void OnContinueGame()
+    // Кнопка "Продовжити" активна, тільки якщо є файл збереження
+    public void RefreshContinueButton()
     {
-        if (!File.Exists(saveFilePath)) return;
-
-        if (SaveManager.Instance != null)
+        if (continueButton != null)
         {
-            SaveManager.Instance.LoadGame();
+            continueButton.interactable = SaveSystem.SaveFileExists();
+        }
+    }
+
+    // Кнопка "Нова гра"
+    public void OnStartNewGame()
+    {
+        SaveSystem.DeleteSave();
+        SaveSystem.Pending = null;
+
+        if (prologue != null)
+        {
+            if (mainButtonsPanel != null) mainButtonsPanel.SetActive(false);
+            prologue.StartPrologue();
         }
         else
         {
-            string json = File.ReadAllText(saveFilePath);
-            SceneManager.LoadScene(newGameSceneName);
+            SaveSystem.LoadSceneWithData(newGameSceneName, null);
         }
     }
 
+    // Кнопка "Продовжити"
+    public void OnContinueGame()
+    {
+        if (!SaveSystem.ContinueFromSave())
+        {
+            // Файл пошкоджений або сцени немає в Build Settings — вимикаємо кнопку
+            if (continueButton != null) continueButton.interactable = false;
+        }
+    }
+
+    // Кнопка "Налаштування"
     public void OnSettingsButton()
     {
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(false);
-        if (settingsPanel != null) settingsPanel.SetActive(false);
-        if (controlsPanel != null) controlsPanel.SetActive(true);
+        if (settingsPanel != null) settingsPanel.SetActive(true);
+        if (controlsPanel != null) controlsPanel.SetActive(false);
     }
 
+    // Кнопка "Керування"
     public void OnControlsButton()
     {
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(false);
@@ -72,6 +100,7 @@ public class MainMenuController : MonoBehaviour
         if (controlsPanel != null) controlsPanel.SetActive(true);
     }
 
+    // Кнопки "Назад" у панелях
     public void ShowMainMenu()
     {
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(true);
@@ -81,14 +110,34 @@ public class MainMenuController : MonoBehaviour
 
     public void SetMasterVolume(float volume)
     {
-        AudioListener.volume = volume;
-        PlayerPrefs.SetFloat("MasterVolume", volume);
-        PlayerPrefs.Save();
+        GameSettings.MasterVolume = volume;
     }
 
+    // Кнопка "Вихід"
     public void OnQuitGame()
     {
-        Debug.Log("Quitting game...");
+        Debug.Log("Вихід з гри...");
+#if UNITY_EDITOR
+        // У редакторі просто зупиняємо Play Mode
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
         Application.Quit();
+#endif
+    }
+
+    private void SubscribeBack(GameObject panel)
+    {
+        if (panel == null) return;
+        MenuPanel menuPanel = panel.GetComponent<MenuPanel>();
+        if (menuPanel != null)
+        {
+            menuPanel.onClosed.AddListener(ShowMainMenu);
+        }
+    }
+
+    private bool IsSubPanelOpen()
+    {
+        return (settingsPanel != null && settingsPanel.activeSelf)
+            || (controlsPanel != null && controlsPanel.activeSelf);
     }
 }

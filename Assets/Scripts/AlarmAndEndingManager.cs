@@ -1,14 +1,15 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
+// Тривога: після StartAlarm() у гравця є alarmDuration секунд, щоб утекти,
+// інакше — Game Over. Зараз у сценах не використовується.
+// Кінцівки рахує SlideshowEndingController (за документом: 3 кінцівки за часткою
+// вбитих і вбивством лідера), вбивства — SaveManager. Тут свого лічильника більше немає.
 public class AlarmAndEndingManager : MonoBehaviour
 {
     public float alarmDuration = 10f;
     public bool isAlarmActive = false;
     public GameObject gameOverPanel;
     public Transform currentCheckpoint;
-    public int totalEnemiesInRun = 5;
-    public int killedEnemies = 0;
     private float alarmTimer;
     private GameObject playerObj;
 
@@ -39,13 +40,13 @@ public class AlarmAndEndingManager : MonoBehaviour
     {
         isAlarmActive = true;
         alarmTimer = alarmDuration;
-        Debug.Log("Alarm started! You have " + alarmDuration + " seconds to escape.");
+        Debug.Log("Тривога! Є " + alarmDuration + " с, щоб утекти.");
     }
 
     public void TriggerGameOver()
     {
         isAlarmActive = false;
-        Debug.Log("Game Over! You failed to escape in time.");
+        Debug.Log("Кінець гри: не встиг утекти.");
         if (gameOverPanel != null)
         {
             gameOverPanel.SetActive(true);
@@ -66,33 +67,21 @@ public class AlarmAndEndingManager : MonoBehaviour
         if (playerObj != null && currentCheckpoint != null)
         {
             playerObj.transform.position = currentCheckpoint.position;
-            Debug.Log("Player respawned at checkpoint.");
+            Debug.Log("Гравця повернуто на контрольну точку.");
         }
     }
 
-    public void RegisterEnemyKill()
+    // Яка кінцівка буде зараз (для перевірки в Console)
+    public EndingType EvaluateCurrentEnding()
     {
-        killedEnemies++;
-    }
+        SaveManager save = SaveManager.Instance;
+        int kills = save != null ? save.killedEnemies : 0;
+        int total = save != null ? save.totalEnemies : 0;
+        bool leader = save != null && save.cultLeaderKilled;
 
-    public string EvaluateEndingByKillPercentage()
-    {
-        float killPercentage = totalEnemiesInRun > 0 ? (float)killedEnemies / totalEnemiesInRun * 100f : 0f;
-
-        string ending;
-        if (killPercentage <= 0f)
-        {
-            ending = "Pacifist Ending";
-        }
-        else if (killPercentage >= 100f)
-        {
-            ending = "Massacre Ending";
-        }
-        else
-        {
-            ending = "Neutral Ending";
-        }
-        Debug.Log("Kill Percentage: " + killPercentage + "% - Ending: " + ending);
+        EndingType ending = SlideshowEndingController.EvaluateEnding(kills, total, leader);
+        Debug.Log("Вбито " + SlideshowEndingController.KillPercent(kills, total).ToString("0") + "%, лідер "
+            + (leader ? "убитий" : "живий") + " → кінцівка " + ending);
         return ending;
     }
 }

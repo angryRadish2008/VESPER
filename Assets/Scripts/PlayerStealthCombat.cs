@@ -1,21 +1,62 @@
+using System.Collections;
 using UnityEngine;
 
+// Скритне вбивство ворога (клавіша E) і шум кроків гравця.
+// Убити можна:
+//  • зі спини, поки ворог не помітив гравця;
+//  • з будь-якого боку протягом часу реакції після того, як ворог помітив (EnemyAi.reactionTime).
+// Послідовність: гравець повертається до ворога → анімація удару → ворог падає → лічильник убивств.
 public class PlayerStealthCombat : MonoBehaviour
 {
+    [Header("Шум кроків")]
     public float walkNoiseRadius = 3.5f;
     public float crouchNoiseRadius = 0.8f;
     public float currentNoiseRadius;
-    public float takedownRange = 1.5f;
+
+    [Header("Убивство")]
+    [Tooltip("Максимальна відстань від центру гравця до центру ворога")]
+    public float takedownRange = 1.8f;
     public KeyCode takedownKey = KeyCode.E;
-    private Rigidbody2D rb;
+    [Tooltip("Шари стін: крізь стіну вдарити не можна")]
+    public LayerMask obstacleMask;
+    [Tooltip("Через скільки секунд від початку удару ворог падає")]
+    public float punchHitDelay = 0.2f;
+    [Tooltip("Скільки секунд гравець стоїть на місці під час удару")]
+    public float punchDuration = 0.4f;
+    [Tooltip("Назва тригера удару в Animator гравця")]
+    public string punchTrigger = "Punch";
+    [Tooltip("Писати в Console, чому не вдалося вбити (зручно для перевірки)")]
+    public bool logReasons = true;
+
+    // Іде удар (гравець зайнятий)
+    public bool IsBusy { get; private set; }
+
+    // Гравець підкрадається (Ctrl або C) — тихіші кроки (Footsteps)
+    public bool IsCrouching { get; private set; }
+
+    private PlayerController controller;
+    private PlayerStealthState stealthState;
+    private PlayerDeath playerDeath;
+    private Animator animator;
+
+    // Викликається, коли компонент додають в Inspector: стіни за замовчуванням на шарі Obstacles
+    private void Reset()
+    {
+        obstacleMask = LayerMask.GetMask("Obstacles");
+    }
 
     void Awake()
     {
-        rb = GetComponent<Rigidbody2D>();
+        controller = GetComponent<PlayerController>();
+        stealthState = GetComponent<PlayerStealthState>();
+        playerDeath = GetComponent<PlayerDeath>();
+        animator = GetComponent<Animator>();
     }
 
     void Update()
     {
+        if (GameplayInput.Blocked) return;
+
         UpdateNoiseRadius();
 
         if (Input.GetKeyDown(takedownKey))
@@ -26,8 +67,9 @@ public class PlayerStealthCombat : MonoBehaviour
 
     public void UpdateNoiseRadius()
     {
-        bool isMoving = rb != null && rb.linearVelocity.magnitude > 0.1f;
+        bool isMoving = controller != null && controller.IsMoving;
         bool isCrouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
+        IsCrouching = isCrouching;
 
         if (!isMoving)
         {
@@ -39,42 +81,102 @@ public class PlayerStealthCombat : MonoBehaviour
         }
     }
 
-    private void TryStealthTakedown()
+    // Чи є зараз поруч ворог, якого можна вбити.
+    // HidingSpot перевіряє це, щоб E вдаряло ворога, а не ховало гравця.
+    public bool HasTakedownTarget()
     {
-        Collider2D[] hitColliders = Physics2D.OverlapCircleAll(transform.position, takedownRange);
-        foreach (var hitCollider in hitColliders)
+        return FindTakedownTarget(false) != null;
+    }
+
+    public bool TryStealthTakedown()
+    {
+        EnemyAi target = FindTakedownTarget(logReasons);
+        if (target == null) return false;
+
+        StartCoroutine(TakedownRoutine(target));
+        return true;
+    }
+
+    private EnemyAi FindTakedownTarget(bool log)
+    {
+        if (IsBusy) return null;
+        if (playerDeath != null && playerDeath.IsDead) return null;
+        if (controller != null && controller.IsControlLocked) return null;
+        if (stealthState != null && (stealthState.isHidden || stealthState.LastToggleFrame == Time.frameCount)) return null;
+
+        Vector2 myPosition = transform.position;
+        EnemyAi bestTarget = null;
+        float bestDistance = float.MaxValue;
+        string reason = null;
+
+        foreach (Collider2D hit in Physics2D.OverlapCircleAll(myPosition, takedownRange))
         {
-            if (!hitCollider.CompareTag("Enemy")) continue;
+            EnemyAi enemy = hit.GetComponentInParent<EnemyAi>();
+            if (enemy == null || enemy.IsDead) continue;
 
-            bool seesPlayer = hitCollider.name.Contains("Alerted");
+            float distance = Vector2.Distance(myPosition, enemy.transform.position);
+            if (distance > takedownRange || distance >= bestDistance) continue;
 
-            Vector2 enemyForward = hitCollider.transform.right;
-            Vector2 toPlayer = ((Vector2)transform.position - (Vector2)hitCollider.transform.position).normalized;
-
-            bool isBehindEnemy = Vector2.Dot(enemyForward, toPlayer) < -0.2f;
-
-            if (seesPlayer)
+            if (!enemy.CanBeTakenDown(myPosition))
             {
-                Debug.Log("Enemy sees the player. Cannot perform takedown.");
-                return;
+                reason = enemy.currentState == EnemyAi.AIState.Patrolling
+                    ? "треба підійти зі спини"
+                    : "ворог уже підняв тривогу";
+                continue;
             }
 
-            if (isBehindEnemy)
+            if (Physics2D.Linecast(myPosition, enemy.transform.position, obstacleMask).collider != null)
             {
-                Debug.Log("Performing stealth takedown on " + hitCollider.name);
-                AlarmAndEndingManager endingManager = FindFirstObjectByType<AlarmAndEndingManager>();
-                if (endingManager != null)
-                {
-                    endingManager.RegisterEnemyKill();
-                }
-                Destroy(hitCollider.gameObject);
-                return;
+                reason = "заважає стіна";
+                continue;
             }
-            else
-            {
-                Debug.Log("Player is not behind the enemy. Cannot perform takedown.");
-            }
+
+            bestTarget = enemy;
+            bestDistance = distance;
         }
+
+        if (bestTarget == null && log && reason != null)
+        {
+            Debug.Log("Убити не вдалося: " + reason + ".");
+        }
+        return bestTarget;
+    }
+
+    private IEnumerator TakedownRoutine(EnemyAi enemy)
+    {
+        IsBusy = true;
+
+        Vector2 toEnemy = enemy.transform.position - transform.position;
+        if (controller != null)
+        {
+            controller.SetControlLocked(true);
+            controller.FaceDirection(SnapToFourDirections(toEnemy));
+        }
+
+        AnimatorParams.SetTrigger(animator, punchTrigger);
+        AudioManager.Play(GameSound.PlayerPunch);
+
+        // Ворог завмирає одразу, а падає в момент удару
+        enemy.ReceiveTakedown(punchHitDelay);
+
+        yield return new WaitForSeconds(punchDuration);
+
+        bool playerDead = playerDeath != null && playerDeath.IsDead;
+        if (controller != null && !playerDead)
+        {
+            controller.SetControlLocked(false);
+        }
+        IsBusy = false;
+    }
+
+    // Анімації удару є для 4 напрямків — вибираємо найближчий
+    private static Vector2 SnapToFourDirections(Vector2 direction)
+    {
+        if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+        {
+            return new Vector2(Mathf.Sign(direction.x), 0f);
+        }
+        return new Vector2(0f, Mathf.Sign(direction.y));
     }
 
     void OnDrawGizmosSelected()
