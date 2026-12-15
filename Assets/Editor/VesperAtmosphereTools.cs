@@ -170,12 +170,9 @@ public static class VesperAtmosphereTools
         Scene scene = SceneManager.GetActiveScene();
         List<string> done = new List<string>();
 
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AudioPrefabPath);
-        if (prefab == null)
-        {
-            prefab = CreateAudioPrefab();
-            done.Add("префаб " + AudioPrefabPath);
-        }
+        bool hadPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AudioPrefabPath) != null;
+        GameObject prefab = EnsureAudioPrefab();
+        if (!hadPrefab) done.Add("префаб " + AudioPrefabPath);
 
         if (FindInScene<AudioManager>().Count == 0)
         {
@@ -202,6 +199,13 @@ public static class VesperAtmosphereTools
         EditorSceneManager.MarkSceneDirty(scene);
         Debug.Log("Звук: " + (done.Count > 0 ? string.Join(", ", done.ToArray()) : "усе вже є")
             + ". Перетягніть звуки в AudioManager (префаб), SceneMusic і Footsteps. Збережіть сцену (Ctrl+S).");
+    }
+
+    // Префаб AudioManager (створюється, якщо його ще немає)
+    public static GameObject EnsureAudioPrefab()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AudioPrefabPath);
+        return prefab != null ? prefab : CreateAudioPrefab();
     }
 
     private static GameObject CreateAudioPrefab()

@@ -23,7 +23,7 @@ public class NotePickup : Interactable
     {
         if (readSound != null)
         {
-            AudioSource.PlayClipAtPoint(readSound, transform.position, GameSettings.SfxVolume);
+            AudioManager.PlayClip(readSound); // 2D-звук з урахуванням гучності "Звуки"
         }
 
         NoteUI.Show(noteTitle, noteText, noteImage);

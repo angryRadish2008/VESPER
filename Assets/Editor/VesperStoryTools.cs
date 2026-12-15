@@ -8,7 +8,8 @@ using UnityEngine.SceneManagement;
 
 // Меню Vesper → Story: переносить сюжетні тексти (StoryTexts.cs) у сцени.
 // Ілюстрації, звуки й кадри анімації, які вже стоять у слайдах, НЕ стираються —
-// замінюється лише текст.
+// замінюється лише текст. У порожні слайди ставляться згенеровані ілюстрації
+// з Assets/Art/Generated/Illustrations (назва — поле art у StoryTexts.cs).
 public static class VesperStoryTools
 {
     private const string StoryDocPath = "Docs/VESPER_Story_Texts.md";
@@ -209,6 +210,22 @@ public static class VesperStoryTools
         {
             CutsceneSlide slide = existing != null && i < existing.Length ? existing[i] : new CutsceneSlide();
             slide.storyText = texts[i].text;
+
+            // Ілюстрацію ставимо, лише якщо слайд ще порожній (свої картинки не замінюються)
+            bool hasPicture = slide.illustration != null || (slide.animationFrames != null && slide.animationFrames.Length > 0);
+            if (!hasPicture && !string.IsNullOrEmpty(texts[i].art))
+            {
+                Sprite[] frames = VesperContentTools.LoadIllustrationFrames(texts[i].art);
+                if (frames.Length > 1)
+                {
+                    slide.animationFrames = frames;
+                    if (slide.framesPerSecond <= 0f) slide.framesPerSecond = 8f;
+                }
+                else
+                {
+                    slide.illustration = VesperContentTools.LoadIllustration(texts[i].art);
+                }
+            }
             slides[i] = slide;
         }
         return slides;

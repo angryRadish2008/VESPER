@@ -50,7 +50,7 @@ public class LeverSwitch : Interactable
 
         if (useSound != null)
         {
-            AudioSource.PlayClipAtPoint(useSound, transform.position, GameSettings.SfxVolume);
+            AudioManager.PlayClip(useSound); // 2D-звук з урахуванням гучності "Звуки"
         }
         InteractionPromptUI.ShowMessage(usedMessage);
         onActivated.Invoke();

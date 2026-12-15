@@ -246,19 +246,28 @@ public static class VesperLevelBuilder
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         if (!Confirm("усі три сцени (Church_Level1, Level2, Level3)")) return;
-        if (!EnsureTemplate()) return;
+        string summary = BuildAllWithoutQuestions();
+        if (summary == null) return;
+
+        if (System.IO.File.Exists(OriginalScene))
+            EditorSceneManager.OpenScene(OriginalScene, OpenSceneMode.Single);
+
+        VesperDialogs.Show("Vesper — рівні зібрано",
+            summary + "\n\nBuild Settings оновлено. Відкрито Church_Level1.", "Добре");
+    }
+
+    // Збирає три акти без питань і вікон (для "Vesper → ★ Setup whole project").
+    // Повертає короткий звіт або null, якщо немає шаблону.
+    public static string BuildAllWithoutQuestions()
+    {
+        if (!EnsureTemplate()) return null;
 
         EnsurePrefabs();
         string s1 = BuildAct(GetAct(1));
         string s2 = BuildAct(GetAct(2));
         string s3 = BuildAct(GetAct(3));
         UpdateBuildSettings();
-
-        if (System.IO.File.Exists(OriginalScene))
-            EditorSceneManager.OpenScene(OriginalScene, OpenSceneMode.Single);
-
-        VesperDialogs.Show("Vesper — рівні зібрано",
-            s1 + "\n" + s2 + "\n" + s3 + "\n\nBuild Settings оновлено. Відкрито Church_Level1.", "Добре");
+        return s1 + "\n" + s2 + "\n" + s3;
     }
 
     [MenuItem("Vesper/Build Levels/Act 1 — Church_Level1")]
@@ -484,6 +493,11 @@ public static class VesperLevelBuilder
 
         // 1. Копіюємо шаблон у цільову сцену.
         // Відкриту сцену перезаписувати не можна — спершу відкриваємо порожню
+        if (spec.scenePath == TemplateScene)
+        {
+            Debug.LogError("Vesper: акт не може будуватися в самому шаблоні " + TemplateScene + ".");
+            return "Акт " + spec.number + ": помилка — сцена акту збігається з шаблоном.";
+        }
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         if (System.IO.File.Exists(spec.scenePath))
         {
@@ -559,6 +573,7 @@ public static class VesperLevelBuilder
         try { VesperAtmosphereTools.AddAudioManager(); } catch (System.Exception e) { Debug.LogException(e); }
         try { VesperStoryTools.AddStoryDirector(root.transform, spec.actTitle, spec.objective, spec.distortion); }
         catch (System.Exception e) { Debug.LogException(e); }
+        try { VesperContentTools.ApplyToOpenScene(); } catch (System.Exception e) { Debug.LogException(e); }
 
         // 16. Зберігаємо
         EditorSceneManager.MarkSceneDirty(scene);
@@ -949,7 +964,7 @@ public static class VesperLevelBuilder
     // --- Крок 10: прості об'єкти ---
     // Корінь у клітинці з тригером і дочірній "Visual" зі спрайтом
     private static GameObject MakeSimple(string name, Transform parent, Vector3 pos, Vector2 triggerSize,
-                                         bool withVisual, Color color, Vector2 visualScale)
+                                         bool withVisual, Color color, Vector2 visualScale, Sprite sprite = null)
     {
         GameObject go = new GameObject(name);
         Undo.RegisterCreatedObjectUndo(go, "Vesper: " + name);
@@ -960,20 +975,41 @@ public static class VesperLevelBuilder
         box.isTrigger = true;
         box.size = triggerSize;
 
-        if (withVisual) MakeVisual(go.transform, color, visualScale);
+        if (withVisual) MakeVisual(go.transform, color, visualScale, sprite);
         return go;
     }
 
-    private static SpriteRenderer MakeVisual(Transform parent, Color color, Vector2 scale)
+    // Спрайт об'єкта. Є згенерований спрайт (Assets/Art/Generated/Sprites) — ставимо його
+    // у справжньому розмірі; немає — кольоровий прямокутник, як раніше
+    private static SpriteRenderer MakeVisual(Transform parent, Color color, Vector2 scale, Sprite sprite = null)
     {
         GameObject visual = new GameObject("Visual");
         visual.transform.SetParent(parent, false);
-        visual.transform.localScale = new Vector3(scale.x, scale.y, 1f);
         SpriteRenderer sr = visual.AddComponent<SpriteRenderer>();
-        sr.sprite = UiSprite();
-        sr.color = color;
+        if (sprite != null)
+        {
+            sr.sprite = sprite;
+            sr.color = Color.white;
+        }
+        else
+        {
+            visual.transform.localScale = new Vector3(scale.x, scale.y, 1f);
+            sr.sprite = UiSprite();
+            sr.color = color;
+        }
         sr.sortingOrder = VisualSortingOrder;
         return sr;
+    }
+
+    private static Sprite NoteSprite(string id)
+    {
+        string file = "note";
+        if (!string.IsNullOrEmpty(id))
+        {
+            if (id.StartsWith("wanted") || id == "flyer" || id == "newspaper") file = "poster";
+            else if (id.StartsWith("journal") || id == "diary" || id == "rite") file = "journal";
+        }
+        return VesperContentTools.LoadSprite(file);
     }
 
     private static void BuildSimpleObjects(BuildContext ctx)
@@ -995,9 +1031,12 @@ public static class VesperLevelBuilder
                     {
                         leverN++;
                         GameObject go = MakeSimple("Lever_" + leverN, ctx.interactablesGroup, pos,
-                            new Vector2(1.6f, 1.6f), true, new Color(0.8f, 0.6f, 0.2f, 1f), new Vector2(0.4f, 0.7f));
+                            new Vector2(1.6f, 1.6f), true, new Color(0.8f, 0.6f, 0.2f, 1f), new Vector2(0.4f, 0.7f),
+                            VesperContentTools.LoadSprite("lever_off"));
                         LeverSwitch lever = go.AddComponent<LeverSwitch>();
                         lever.spriteRenderer = go.GetComponentInChildren<SpriteRenderer>();
+                        lever.offSprite = VesperContentTools.LoadSprite("lever_off");
+                        lever.onSprite = VesperContentTools.LoadSprite("lever_on");
                         lever.promptText = "Потягнути важіль";
                         lever.saveGameOnUse = true;
                         lever.saveID = ctx.sceneName + "/lever_" + leverN;
@@ -1009,7 +1048,8 @@ public static class VesperLevelBuilder
                     case 'K':
                     {
                         GameObject go = MakeSimple("Key_hall", ctx.interactablesGroup, pos,
-                            new Vector2(1.4f, 1.4f), true, new Color(1f, 0.85f, 0.2f, 1f), new Vector2(0.35f, 0.2f));
+                            new Vector2(1.4f, 1.4f), true, new Color(1f, 0.85f, 0.2f, 1f), new Vector2(0.35f, 0.2f),
+                            VesperContentTools.LoadSprite("key"));
                         KeyPickup key = go.AddComponent<KeyPickup>();
                         key.keyID = "hall_key";
                         key.pickupMessage = "Знайдено: ключ від сходів униз";
@@ -1023,7 +1063,8 @@ public static class VesperLevelBuilder
                     {
                         batteryN++;
                         GameObject go = MakeSimple("Battery_" + batteryN, ctx.interactablesGroup, pos,
-                            new Vector2(1.4f, 1.4f), true, new Color(0.4f, 0.9f, 0.5f, 1f), new Vector2(0.25f, 0.35f));
+                            new Vector2(1.4f, 1.4f), true, new Color(0.4f, 0.9f, 0.5f, 1f), new Vector2(0.25f, 0.35f),
+                            VesperContentTools.LoadSprite("battery"));
                         BatteryPickup bat = go.AddComponent<BatteryPickup>();
                         bat.chargeAmount = 50f;
                         bat.promptText = "Підібрати батарейку";
@@ -1038,7 +1079,7 @@ public static class VesperLevelBuilder
                         noteN++;
                         GameObject go = MakeSimple("Note_" + (string.IsNullOrEmpty(id) ? noteN.ToString() : id),
                             ctx.notesGroup, pos, new Vector2(1.4f, 1.4f), true,
-                            new Color(0.95f, 0.95f, 0.85f, 1f), new Vector2(0.35f, 0.45f));
+                            new Color(0.95f, 0.95f, 0.85f, 1f), new Vector2(0.35f, 0.45f), NoteSprite(id));
                         NotePickup note = go.AddComponent<NotePickup>();
                         StoryNote data;
                         if (!string.IsNullOrEmpty(id) && StoryTexts.TryGetNote(id, out data))
@@ -1105,8 +1146,11 @@ public static class VesperLevelBuilder
                     case '*':
                     {
                         candleN++;
-                        VesperAtmosphereTools.CreatePointLight(ctx.lightsGroup, "Candle_" + candleN, pos,
+                        var candleLight = VesperAtmosphereTools.CreatePointLight(ctx.lightsGroup, "Candle_" + candleN, pos,
                             CandleColor, CandleRadius, CandleIntensity, true);
+                        Sprite candleSprite = VesperContentTools.LoadSprite("candle");
+                        if (candleSprite != null && candleLight != null)
+                            MakeVisual(candleLight.transform, Color.white, Vector2.one, candleSprite);
                         ctx.candles++;
                         break;
                     }
@@ -1175,14 +1219,27 @@ public static class VesperLevelBuilder
             GameObject blocker = new GameObject("Blocker");
             blocker.layer = obstacles;
             blocker.transform.SetParent(door.transform, false);
-            blocker.transform.localScale = new Vector3(run.z, 1f, 1f);
             BoxCollider2D solid = blocker.AddComponent<BoxCollider2D>();
             solid.isTrigger = false;
-            solid.size = new Vector2(1f, 1f);
             SpriteRenderer sr = blocker.AddComponent<SpriteRenderer>();
-            sr.sprite = UiSprite();
-            sr.color = new Color(0.45f, 0.3f, 0.2f, 1f);
             sr.sortingOrder = VisualSortingOrder;
+
+            Sprite doorSprite = VesperContentTools.LoadSprite("door");
+            if (doorSprite != null)
+            {
+                // Згенерована текстура дверей повторюється на всю ширину проходу
+                solid.size = new Vector2(run.z, 1f);
+                sr.sprite = doorSprite;
+                sr.drawMode = SpriteDrawMode.Tiled;
+                sr.size = new Vector2(run.z, 1f);
+            }
+            else
+            {
+                blocker.transform.localScale = new Vector3(run.z, 1f, 1f);
+                solid.size = new Vector2(1f, 1f);
+                sr.sprite = UiSprite();
+                sr.color = new Color(0.45f, 0.3f, 0.2f, 1f);
+            }
 
             LockedDoor ld = door.AddComponent<LockedDoor>();
             ld.blockingCollider = solid;
@@ -1252,7 +1309,7 @@ public static class VesperLevelBuilder
 
         BoxCollider2D trigger = go.AddComponent<BoxCollider2D>();
         trigger.isTrigger = true;
-        trigger.size = new Vector2(3f, 2f);
+        trigger.size = new Vector2(4f, 3f);
 
         EndingTrigger et = go.AddComponent<EndingTrigger>();
         et.endingSceneName = "Final";
@@ -1262,7 +1319,8 @@ public static class VesperLevelBuilder
         et.promptText = "Покласти свій тягар на вівтар";
         EditorUtility.SetDirty(et);
 
-        MakeVisual(go.transform, new Color(0.55f, 0.08f, 0.08f, 1f), new Vector2(2f, 0.8f));
+        MakeVisual(go.transform, new Color(0.55f, 0.08f, 0.08f, 1f), new Vector2(2f, 0.8f),
+                   VesperContentTools.LoadSprite("altar"));
 
         // Камінь вівтаря, щоб гравець не проходив крізь нього
         GameObject stone = new GameObject("AltarStone");
@@ -1270,7 +1328,8 @@ public static class VesperLevelBuilder
         stone.transform.SetParent(go.transform, false);
         BoxCollider2D solid = stone.AddComponent<BoxCollider2D>();
         solid.isTrigger = false;
-        solid.size = new Vector2(2f, 0.8f);
+        solid.size = new Vector2(2.8f, 1f);
+        solid.offset = new Vector2(0f, -0.2f);
     }
 
     // ------------------------------------------------------------------

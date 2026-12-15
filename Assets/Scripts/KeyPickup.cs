@@ -42,7 +42,7 @@ public class KeyPickup : Interactable
 
         if (pickupSound != null)
         {
-            AudioSource.PlayClipAtPoint(pickupSound, transform.position, GameSettings.SfxVolume);
+            AudioManager.PlayClip(pickupSound); // 2D-звук з урахуванням гучності "Звуки"
         }
         InteractionPromptUI.ShowMessage(pickupMessage);
         gameObject.SetActive(false);

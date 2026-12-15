@@ -104,7 +104,7 @@ public class LockedDoor : Interactable
         MarkUsed();
         if (openSound != null)
         {
-            AudioSource.PlayClipAtPoint(openSound, transform.position, GameSettings.SfxVolume);
+            AudioManager.PlayClip(openSound); // 2D-звук з урахуванням гучності "Звуки"
         }
         InteractionPromptUI.ShowMessage(openedMessage);
         onOpened.Invoke();
