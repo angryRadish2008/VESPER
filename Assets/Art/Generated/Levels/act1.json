@@ -1,0 +1,1122 @@
+{
+ "name": "Act I - crypt",
+ "width": 40,
+ "height": 34,
+ "ambient": [
+  0.55,
+  0.6,
+  0.8,
+  0.06
+ ],
+ "hidingSprite": "coffin_open",
+ "facings": [],
+ "notes": [
+  {
+   "x": 23,
+   "y": 10,
+   "id": "journal_1"
+  },
+  {
+   "x": 31,
+   "y": 15,
+   "id": "cult_rules"
+  },
+  {
+   "x": 4,
+   "y": 25,
+   "id": "flyer"
+  },
+  {
+   "x": 22,
+   "y": 30,
+   "id": "wanted_1"
+  }
+ ],
+ "thoughts": [
+  {
+   "x": 20,
+   "y": 9,
+   "id": "act1_door"
+  },
+  {
+   "x": 18,
+   "y": 17,
+   "id": "act1_smell"
+  },
+  {
+   "x": 9,
+   "y": 26,
+   "id": "act1_guard"
+  },
+  {
+   "x": 20,
+   "y": 28,
+   "id": "act1_start"
+  }
+ ],
+ "logic": [
+  "########################################",
+  "########################################",
+  "###################XX###################",
+  "###################..###################",
+  "###################..###################",
+  "###################..###################",
+  "###################DD###################",
+  "#############..............#############",
+  "##...L....###..............###.....L..##",
+  "##........###.......T......###....H...##",
+  "##........###..........N...###........##",
+  "##.1....a.###..............###..2..b..##",
+  "##...............4....d.............B.##",
+  "##....................................##",
+  "##..a...a.###..............###........##",
+  "##........###....d....d....###.Nb..b..##",
+  "##........###..............###........##",
+  "#####..######.....T........######..#####",
+  "#####..######.H............######..#####",
+  "#####..############..############..#####",
+  "#####..############..############..#####",
+  "#####..############..############..#####",
+  "##.......L..#######..#######..........##",
+  "##..........#######..#######..........##",
+  "##..........###..........###..........##",
+  "##..N.......###..........###..........##",
+  "##.......T..###..........###..........##",
+  "##....................................##",
+  "##.c...3............T...............B.##",
+  "##..........###....P.....###..H.......##",
+  "##..........###.......N..###..........##",
+  "##..........###..........###..........##",
+  "########################################",
+  "########################################"
+ ],
+ "colliders": [
+  {
+   "x": 17,
+   "y": 0,
+   "w": 6,
+   "h": 2
+  },
+  {
+   "x": 17,
+   "y": 2,
+   "w": 2,
+   "h": 5
+  },
+  {
+   "x": 21,
+   "y": 2,
+   "w": 2,
+   "h": 5
+  },
+  {
+   "x": 11,
+   "y": 5,
+   "w": 6,
+   "h": 2
+  },
+  {
+   "x": 23,
+   "y": 5,
+   "w": 6,
+   "h": 2
+  },
+  {
+   "x": 0,
+   "y": 6,
+   "w": 11,
+   "h": 2
+  },
+  {
+   "x": 29,
+   "y": 6,
+   "w": 11,
+   "h": 2
+  },
+  {
+   "x": 11,
+   "y": 7,
+   "w": 2,
+   "h": 5
+  },
+  {
+   "x": 27,
+   "y": 7,
+   "w": 2,
+   "h": 5
+  },
+  {
+   "x": 0,
+   "y": 8,
+   "w": 2,
+   "h": 11
+  },
+  {
+   "x": 10,
+   "y": 8,
+   "w": 1,
+   "h": 4
+  },
+  {
+   "x": 29,
+   "y": 8,
+   "w": 1,
+   "h": 4
+  },
+  {
+   "x": 38,
+   "y": 8,
+   "w": 2,
+   "h": 11
+  },
+  {
+   "x": 10,
+   "y": 14,
+   "w": 3,
+   "h": 5
+  },
+  {
+   "x": 27,
+   "y": 14,
+   "w": 3,
+   "h": 5
+  },
+  {
+   "x": 2,
+   "y": 17,
+   "w": 3,
+   "h": 2
+  },
+  {
+   "x": 7,
+   "y": 17,
+   "w": 3,
+   "h": 2
+  },
+  {
+   "x": 30,
+   "y": 17,
+   "w": 3,
+   "h": 2
+  },
+  {
+   "x": 35,
+   "y": 17,
+   "w": 3,
+   "h": 2
+  },
+  {
+   "x": 3,
+   "y": 19,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 7,
+   "y": 19,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 11,
+   "y": 19,
+   "w": 8,
+   "h": 2
+  },
+  {
+   "x": 21,
+   "y": 19,
+   "w": 8,
+   "h": 2
+  },
+  {
+   "x": 31,
+   "y": 19,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 35,
+   "y": 19,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 0,
+   "y": 20,
+   "w": 3,
+   "h": 2
+  },
+  {
+   "x": 9,
+   "y": 20,
+   "w": 2,
+   "h": 2
+  },
+  {
+   "x": 29,
+   "y": 20,
+   "w": 2,
+   "h": 2
+  },
+  {
+   "x": 37,
+   "y": 20,
+   "w": 3,
+   "h": 2
+  },
+  {
+   "x": 11,
+   "y": 21,
+   "w": 3,
+   "h": 1
+  },
+  {
+   "x": 17,
+   "y": 21,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 21,
+   "y": 21,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 26,
+   "y": 21,
+   "w": 3,
+   "h": 1
+  },
+  {
+   "x": 0,
+   "y": 22,
+   "w": 2,
+   "h": 12
+  },
+  {
+   "x": 12,
+   "y": 22,
+   "w": 5,
+   "h": 2
+  },
+  {
+   "x": 23,
+   "y": 22,
+   "w": 5,
+   "h": 2
+  },
+  {
+   "x": 38,
+   "y": 22,
+   "w": 2,
+   "h": 12
+  },
+  {
+   "x": 12,
+   "y": 24,
+   "w": 3,
+   "h": 3
+  },
+  {
+   "x": 25,
+   "y": 24,
+   "w": 3,
+   "h": 3
+  },
+  {
+   "x": 12,
+   "y": 29,
+   "w": 3,
+   "h": 5
+  },
+  {
+   "x": 25,
+   "y": 29,
+   "w": 3,
+   "h": 5
+  },
+  {
+   "x": 2,
+   "y": 32,
+   "w": 10,
+   "h": 2
+  },
+  {
+   "x": 15,
+   "y": 32,
+   "w": 10,
+   "h": 2
+  },
+  {
+   "x": 28,
+   "y": 32,
+   "w": 10,
+   "h": 2
+  }
+ ],
+ "props": [
+  {
+   "sprite": "stairs_up",
+   "folder": "Props",
+   "x": 20.0,
+   "y": 4.0,
+   "flip": false,
+   "layer": "floor",
+   "width": 2.0,
+   "height": 2.0
+  },
+  {
+   "sprite": "gate_closed",
+   "folder": "Props",
+   "x": 20.0,
+   "y": 7.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 3.0,
+   "height": 3.0
+  },
+  {
+   "sprite": "cross_inverted_wall",
+   "folder": "Props",
+   "x": 16.5,
+   "y": 7.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 1.0,
+   "height": 1.5
+  },
+  {
+   "sprite": "cross_inverted_wall",
+   "folder": "Props",
+   "x": 23.5,
+   "y": 7.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 1.0,
+   "height": 1.5
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 17.5,
+   "y": 8.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 22.5,
+   "y": 8.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "trapdoor",
+   "folder": "Props",
+   "x": 20.5,
+   "y": 31.0,
+   "flip": false,
+   "layer": "floor",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "sack",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 25.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0,
+   "solidWidth": 0.7,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "crate",
+   "folder": "Props",
+   "x": 23.5,
+   "y": 25.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0,
+   "solidWidth": 0.9,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "crate_stack",
+   "folder": "Props",
+   "x": 24.5,
+   "y": 25.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "candle",
+   "folder": "Sprites",
+   "x": 16.5,
+   "y": 30.8,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "blood_stain",
+   "folder": "Props",
+   "x": 17.5,
+   "y": 28.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 2.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 14.5,
+   "y": 11.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 25.5,
+   "y": 11.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 14.5,
+   "y": 14.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 25.5,
+   "y": 14.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 14.5,
+   "y": 17.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 25.5,
+   "y": 17.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "skull",
+   "folder": "Props",
+   "x": 18.5,
+   "y": 10.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "bones",
+   "folder": "Props",
+   "x": 21.5,
+   "y": 15.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "ritual_circle",
+   "folder": "Props",
+   "x": 20.0,
+   "y": 14.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 3.0,
+   "height": 3.0
+  },
+  {
+   "sprite": "chains_wall",
+   "folder": "Props",
+   "x": 14.5,
+   "y": 7.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 1.0,
+   "height": 2.0
+  },
+  {
+   "sprite": "chains_wall",
+   "folder": "Props",
+   "x": 25.5,
+   "y": 7.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 1.0,
+   "height": 2.0
+  },
+  {
+   "sprite": "bones",
+   "folder": "Props",
+   "x": 3.5,
+   "y": 10.0,
+   "flip": false,
+   "layer": "floor",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "skull",
+   "folder": "Props",
+   "x": 8.5,
+   "y": 9.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "skull",
+   "folder": "Props",
+   "x": 2.5,
+   "y": 15.8,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "cage",
+   "folder": "Props",
+   "x": 2.5,
+   "y": 13.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "cage",
+   "folder": "Props",
+   "x": 9.5,
+   "y": 15.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "chains_wall",
+   "folder": "Props",
+   "x": 3.5,
+   "y": 8.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 1.0,
+   "height": 2.0
+  },
+  {
+   "sprite": "chains_wall",
+   "folder": "Props",
+   "x": 8.5,
+   "y": 8.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 1.0,
+   "height": 2.0
+  },
+  {
+   "sprite": "bones",
+   "folder": "Props",
+   "x": 7.5,
+   "y": 13.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "crates_wide",
+   "folder": "Props",
+   "x": 31.5,
+   "y": 9.2,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 1.5,
+   "solidWidth": 1.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "rf_barrel",
+   "folder": "Props",
+   "x": 37.5,
+   "y": 9.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.8125,
+   "solidWidth": 0.8,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "rf_barrel",
+   "folder": "Props",
+   "x": 36.5,
+   "y": 9.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.8125,
+   "solidWidth": 0.8,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "sack",
+   "folder": "Props",
+   "x": 30.5,
+   "y": 16.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0,
+   "solidWidth": 0.7,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "crate",
+   "folder": "Props",
+   "x": 37.5,
+   "y": 16.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0,
+   "solidWidth": 0.9,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "crate_stack",
+   "folder": "Props",
+   "x": 37.5,
+   "y": 14.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "cage",
+   "folder": "Props",
+   "x": 30.5,
+   "y": 13.6,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 0.6
+  },
+  {
+   "sprite": "crates_wide",
+   "folder": "Props",
+   "x": 33.5,
+   "y": 9.2,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 1.5,
+   "solidWidth": 1.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "table",
+   "folder": "Props",
+   "x": 4.0,
+   "y": 24.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 1.5,
+   "solidWidth": 1.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "lectern",
+   "folder": "Props",
+   "x": 7.5,
+   "y": 23.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.5,
+   "solidWidth": 0.7,
+   "solidHeight": 0.4
+  },
+  {
+   "sprite": "cross_wall",
+   "folder": "Props",
+   "x": 3.5,
+   "y": 22.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 1.0,
+   "height": 1.5
+  },
+  {
+   "sprite": "bookshelf",
+   "folder": "Props",
+   "x": 5.5,
+   "y": 22.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 2.0,
+   "height": 2.0
+  },
+  {
+   "sprite": "sack",
+   "folder": "Props",
+   "x": 2.5,
+   "y": 31.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0,
+   "solidWidth": 0.7,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "candle",
+   "folder": "Sprites",
+   "x": 11.5,
+   "y": 30.8,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 30.5,
+   "y": 25.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 33.5,
+   "y": 25.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "coffin",
+   "folder": "Props",
+   "x": 36.5,
+   "y": 25.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.9,
+   "solidHeight": 1.6
+  },
+  {
+   "sprite": "bones",
+   "folder": "Props",
+   "x": 34.5,
+   "y": 29.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "skull",
+   "folder": "Props",
+   "x": 36.5,
+   "y": 30.6,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "blood_stain",
+   "folder": "Props",
+   "x": 33.0,
+   "y": 27.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 2.0,
+   "height": 1.0
+  }
+ ],
+ "lights": [
+  {
+   "x": 20.0,
+   "y": 13.0,
+   "radius": 7.744417344126025,
+   "intensity": 0.65,
+   "color": [
+    1.0,
+    0.7,
+    0.45
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 6.0,
+   "y": 12.5,
+   "radius": 5.057469723092764,
+   "intensity": 0.55,
+   "color": [
+    1.0,
+    0.7,
+    0.45
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 34.0,
+   "y": 12.5,
+   "radius": 5.057469723092764,
+   "intensity": 0.55,
+   "color": [
+    1.0,
+    0.7,
+    0.45
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 20.0,
+   "y": 28.0,
+   "radius": 5.3786243594435925,
+   "intensity": 0.55,
+   "color": [
+    1.0,
+    0.7,
+    0.45
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 7.0,
+   "y": 27.0,
+   "radius": 5.939696961966999,
+   "intensity": 0.58,
+   "color": [
+    1.0,
+    0.7,
+    0.45
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 33.0,
+   "y": 27.0,
+   "radius": 5.939696961966999,
+   "intensity": 0.5,
+   "color": [
+    1.0,
+    0.7,
+    0.45
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 17.5,
+   "y": 6.6,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 22.5,
+   "y": 6.6,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 16.5,
+   "y": 30.3,
+   "radius": 2.6,
+   "intensity": 0.75,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 18.5,
+   "y": 9.5,
+   "radius": 1.8,
+   "intensity": 0.45,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 8.5,
+   "y": 8.9,
+   "radius": 1.8,
+   "intensity": 0.45,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 2.5,
+   "y": 15.3,
+   "radius": 1.8,
+   "intensity": 0.45,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 4.0,
+   "y": 22.9,
+   "radius": 2.5,
+   "intensity": 0.6,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 11.5,
+   "y": 30.3,
+   "radius": 2.6,
+   "intensity": 0.75,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 36.5,
+   "y": 30.1,
+   "radius": 1.8,
+   "intensity": 0.45,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  }
+ ]
+}

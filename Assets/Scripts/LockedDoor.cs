@@ -22,9 +22,11 @@ public class LockedDoor : Interactable
     [Tooltip("Коллайдер, що не пускає гравця. Вимикається, коли двері відчинено")]
     public Collider2D blockingCollider;
     public SpriteRenderer spriteRenderer;
-    [Tooltip("Спрайт відчинених дверей. Порожньо — двері просто зникають")]
+    [Tooltip("Спрайт відчинених дверей (рама лишається видно). Порожньо — двері просто зникають")]
     public Sprite openSprite;
     public AudioClip openSound;
+    [Tooltip("Що ввімкнути, коли двері відчинено (наприклад, світло над проходом, щоб було видно, куди йти)")]
+    public GameObject[] showWhenOpen;
     public UnityEvent onOpened;
 
     [Header("Повідомлення")]
@@ -122,6 +124,13 @@ public class LockedDoor : Interactable
         IsOpen = true;
 
         if (blockingCollider != null) blockingCollider.enabled = false;
+        if (showWhenOpen != null)
+        {
+            foreach (GameObject go in showWhenOpen)
+            {
+                if (go != null) go.SetActive(true);
+            }
+        }
 
         if (spriteRenderer != null)
         {

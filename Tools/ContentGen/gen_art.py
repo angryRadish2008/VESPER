@@ -359,43 +359,50 @@ def sprites():
 
 # ---------------------------------------------------------------- B) illustrations
 def menu_background():
+    """Burgundy / blood-red night: dark red sky, blood moon, near-black church with a faint red rim."""
     rng = random.Random(100)
     im, d = canvas()
-    vgrad(im, 0, 135, [(8, 10, 22), (16, 22, 40), (34, 44, 66), (58, 68, 90)])
-    stars(d, rng, 90, 90)
-    mx, my = 252, 46
-    glow(im, mx, my, 70, (150, 165, 200), 0.9)
-    d.ellipse([mx - 22, my - 22, mx + 22, my + 22], fill=(224, 228, 214))
-    d.ellipse([mx - 18, my - 20, mx + 22, my + 22], fill=(236, 238, 224))
+    vgrad(im, 0, 135, [(8, 2, 4), (22, 4, 8), (44, 8, 12), (70, 14, 18)])
+    stars(d, rng, 70, 90, cols=((110, 44, 46), (160, 80, 74), (70, 26, 30)))
+    mx, my = 262, 44
+    glow(im, mx, my, 62, (150, 28, 30), 0.8)
+    d.ellipse([mx - 20, my - 20, mx + 20, my + 20], fill=(150, 26, 26))
+    d.ellipse([mx - 16, my - 18, mx + 20, my + 20], fill=(176, 40, 34))
     for (cx, cy, r) in ((-8, -6, 5), (7, 8, 6), (-4, 12, 3), (10, -10, 3)):
-        d.ellipse([mx + cx - r, my + cy - r, mx + cx + r, my + cy + r], fill=(196, 202, 192))
+        d.ellipse([mx + cx - r, my + cy - r, mx + cx + r, my + cy + r], fill=(132, 24, 24))
     # distant ridge + hill
     ridge = [(0, 128)] + [(x, 126 - int(5 * math.sin(x / 40.0) + 3 * math.sin(x / 13.0))) for x in range(0, W + 1, 4)] + [(W, H), (0, H)]
-    d.polygon(ridge, fill=(22, 28, 44))
+    d.polygon(ridge, fill=(24, 6, 10))
     hill = [(0, 150)]
     for x in range(0, W + 1, 2):
         hill.append((x, int(160 - 52 * math.exp(-((x - 225) / 85.0) ** 2) - 6 * math.sin(x / 17.0))))
     hill += [(W, H), (0, H)]
-    d.polygon(hill, fill=(10, 12, 20))
-    # church on the crest
-    church(d, 205, 112, 1.0, (8, 10, 18), (22, 28, 44), lit_col=(214, 140, 56), cross_col=(8, 10, 18))
+    d.polygon(hill, fill=(9, 3, 5))
+    # church on the crest (near-black, faint red rim on the buttresses)
+    church(d, 205, 112, 1.0, (8, 3, 5), (60, 14, 18), lit_col=(170, 50, 30), cross_col=(8, 3, 5))
     # graveyard fence + bare trees
     for x in range(150, 320, 7):
-        d.line([(x, 118 + int((x - 150) * 0.03)), (x, 124 + int((x - 150) * 0.03))], fill=(8, 10, 16))
+        d.line([(x, 118 + int((x - 150) * 0.03)), (x, 124 + int((x - 150) * 0.03))], fill=(8, 3, 5))
     for tx, ty, ln in ((172, 132, 20), (300, 122, 22), (330, 130, 18), (120, 142, 18), (34, 148, 22), (80, 152, 16)):
-        tree(d, tx, ty, math.pi / 2 + rng.uniform(-0.2, 0.2), ln, 6, rng, (6, 8, 14))
-    glow(im, 247, 94, 20, (240, 160, 70), 0.25, ry=14)       # faint window spill
-    # fog layers
-    fog(im, 118, 14, (110, 122, 150), 0.9, 1, k=0.5)
-    fog(im, 138, 18, (90, 102, 130), 0.9, 2, k=0.5)
-    fog(im, 160, 24, (64, 74, 98), 1.0, 3, k=0.55)
-    fog(im, 174, 14, (50, 58, 80), 1.0, 4, k=0.55)
+        tree(d, tx, ty, math.pi / 2 + rng.uniform(-0.2, 0.2), ln, 6, rng, (6, 2, 4))
+    glow(im, 247, 94, 20, (190, 60, 30), 0.2, ry=14)       # faint window spill
+    # red fog layers
+    fog(im, 118, 14, (110, 24, 30), 0.9, 1, k=0.45)
+    fog(im, 138, 18, (84, 16, 22), 0.9, 2, k=0.5)
+    fog(im, 160, 24, (58, 10, 16), 1.0, 3, k=0.55)
+    fog(im, 174, 14, (44, 8, 12), 1.0, 4, k=0.55)
     # left third darker/emptier
     ys, xs = np.mgrid[0:H, 0:W]
     A = np.clip((125 - xs) / 125.0, 0, 1) ** 0.7 * 1.25
-    blend_dither(im, A, (4, 5, 10), 0.6)
-    blend_dither(im, A * 0.8, (4, 5, 10), 0.6)
-    vignette(im, 0.7)
+    blend_dither(im, A, (4, 1, 2), 0.6)
+    blend_dither(im, A * 0.8, (4, 1, 2), 0.6)
+    # keep the middle third (buttons) calm and dark
+    B = np.clip(1 - np.abs(xs - 160) / 70.0, 0, 1) * 0.8
+    blend_dither(im, B, (6, 1, 3), 0.55)
+    vignette(im, 0.7, color=(3, 1, 2))
+    # a bit brighter so the burgundy reads on screen (the menu buttons are dark red too)
+    arr = np.asarray(im.convert("RGB")).astype(np.float32) * 1.7
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB").convert(im.mode)
     save(im, "Illustrations", "menu_background.png")
 
 def prologue_window_rain():

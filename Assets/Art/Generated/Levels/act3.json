@@ -1,0 +1,1382 @@
+{
+ "name": "Act III - great hall",
+ "width": 46,
+ "height": 62,
+ "ambient": [
+  0.65,
+  0.45,
+  0.5,
+  0.06
+ ],
+ "hidingSprite": "pew_broken",
+ "facings": [],
+ "notes": [
+  {
+   "x": 39,
+   "y": 15,
+   "id": "leader_letter"
+  },
+  {
+   "x": 6,
+   "y": 17,
+   "id": "rite"
+  },
+  {
+   "x": 19,
+   "y": 55,
+   "id": "news_search"
+  }
+ ],
+ "thoughts": [
+  {
+   "x": 22,
+   "y": 21,
+   "id": "act3_altar"
+  },
+  {
+   "x": 23,
+   "y": 24,
+   "id": "leader"
+  },
+  {
+   "x": 22,
+   "y": 53,
+   "id": "act3_start"
+  }
+ ],
+ "logic": [
+  "##############################################",
+  "##############################################",
+  "##############################################",
+  "##############################################",
+  "##############################################",
+  "##############################################",
+  "##############################################",
+  "##############################################",
+  "##############################################",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####...1..............................b...####",
+  "####......................................####",
+  "####..................A...................####",
+  "####...................................N..####",
+  "####..................C...................####",
+  "####..N...................................####",
+  "####......................................####",
+  "####......................................####",
+  "####...........3..............c...........####",
+  "####..................T...................####",
+  "####....................................H.####",
+  "####......................................####",
+  "####.....B.............T..................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####.H....................................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####................................B.....####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####......................................####",
+  "####...a.......d..............4.......2...####",
+  "####......................................####",
+  "####......................................####",
+  "#####################....#####################",
+  "#####################....#####################",
+  "#####################....#####################",
+  "#####################....#####################",
+  "#####################....#####################",
+  "#################............#################",
+  "#################............#################",
+  "#################............#################",
+  "#################.....T......#################",
+  "#################............#################",
+  "#################..N.........#################",
+  "#################.....P......#################",
+  "#################............#################",
+  "#################............#################",
+  "##############################################",
+  "##############################################",
+  "##############################################"
+ ],
+ "colliders": [
+  {
+   "x": 2,
+   "y": 7,
+   "w": 42,
+   "h": 2
+  },
+  {
+   "x": 2,
+   "y": 9,
+   "w": 2,
+   "h": 38
+  },
+  {
+   "x": 42,
+   "y": 9,
+   "w": 2,
+   "h": 38
+  },
+  {
+   "x": 4,
+   "y": 45,
+   "w": 17,
+   "h": 2
+  },
+  {
+   "x": 25,
+   "y": 45,
+   "w": 17,
+   "h": 2
+  },
+  {
+   "x": 19,
+   "y": 47,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 25,
+   "y": 47,
+   "w": 2,
+   "h": 3
+  },
+  {
+   "x": 15,
+   "y": 48,
+   "w": 4,
+   "h": 2
+  },
+  {
+   "x": 27,
+   "y": 48,
+   "w": 4,
+   "h": 2
+  },
+  {
+   "x": 15,
+   "y": 50,
+   "w": 2,
+   "h": 11
+  },
+  {
+   "x": 29,
+   "y": 50,
+   "w": 2,
+   "h": 11
+  },
+  {
+   "x": 17,
+   "y": 59,
+   "w": 12,
+   "h": 2
+  }
+ ],
+ "props": [
+  {
+   "sprite": "rf_rose_window",
+   "folder": "Props",
+   "x": 22.5,
+   "y": 9.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 5.0,
+   "height": 6.0
+  },
+  {
+   "sprite": "rf_window",
+   "folder": "Props",
+   "x": 8.0,
+   "y": 9.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 2.0,
+   "height": 4.0
+  },
+  {
+   "sprite": "rf_window",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 9.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 2.0,
+   "height": 4.0
+  },
+  {
+   "sprite": "rf_window",
+   "folder": "Props",
+   "x": 29.0,
+   "y": 9.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 2.0,
+   "height": 4.0
+  },
+  {
+   "sprite": "rf_window",
+   "folder": "Props",
+   "x": 37.0,
+   "y": 9.0,
+   "flip": false,
+   "layer": "wall",
+   "width": 2.0,
+   "height": 4.0
+  },
+  {
+   "sprite": "rf_banner_red_big",
+   "folder": "Props",
+   "x": 12.0,
+   "y": 8.6,
+   "flip": false,
+   "layer": "wall",
+   "width": 3.0,
+   "height": 2.875
+  },
+  {
+   "sprite": "rf_banner_red_big",
+   "folder": "Props",
+   "x": 33.0,
+   "y": 8.6,
+   "flip": false,
+   "layer": "wall",
+   "width": 3.0,
+   "height": 2.875
+  },
+  {
+   "sprite": "altar_big",
+   "folder": "Props",
+   "x": 22.5,
+   "y": 13.0,
+   "flip": false,
+   "layer": "object",
+   "width": 4.0,
+   "height": 2.5,
+   "solidWidth": 3.6,
+   "solidHeight": 1.0
+  },
+  {
+   "sprite": "ritual_circle",
+   "folder": "Props",
+   "x": 22.5,
+   "y": 18.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 3.0,
+   "height": 3.0
+  },
+  {
+   "sprite": "brazier",
+   "folder": "Props",
+   "x": 17.0,
+   "y": 13.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.5,
+   "solidWidth": 0.7,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "brazier",
+   "folder": "Props",
+   "x": 28.0,
+   "y": 13.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.5,
+   "solidWidth": 0.7,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 19.5,
+   "y": 11.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 25.5,
+   "y": 11.2,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 15.0,
+   "y": 11.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 30.0,
+   "y": 11.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "blood_stain",
+   "folder": "Props",
+   "x": 20.0,
+   "y": 20.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 2.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 12.5,
+   "y": 16.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 33.5,
+   "y": 16.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 12.5,
+   "y": 22.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 33.5,
+   "y": 22.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 12.5,
+   "y": 28.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 33.5,
+   "y": 28.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 12.5,
+   "y": 34.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 33.5,
+   "y": 34.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 12.5,
+   "y": 40.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "rf_pillar",
+   "folder": "Props",
+   "x": 33.5,
+   "y": 40.0,
+   "flip": false,
+   "layer": "object",
+   "width": 2.0,
+   "height": 5.0,
+   "solidWidth": 1.8,
+   "solidHeight": 0.9
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 24.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 24.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 24.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 24.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 26.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 26.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 26.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 26.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 28.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 28.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 28.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 28.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 30.6,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 30.6,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 30.6,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 30.6,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 32.8,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 32.8,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 32.8,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 32.8,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 35.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 35.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 35.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 35.0,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 37.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 37.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 37.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 37.2,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 16.0,
+   "y": 39.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 19.0,
+   "y": 39.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 26.5,
+   "y": 39.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "pew",
+   "folder": "Props",
+   "x": 29.5,
+   "y": 39.4,
+   "flip": false,
+   "layer": "object",
+   "width": 3.0,
+   "height": 1.5,
+   "solidWidth": 2.8,
+   "solidHeight": 0.7
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 4.6,
+   "y": 14.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 41.4,
+   "y": 14.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 4.6,
+   "y": 26.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 41.4,
+   "y": 26.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 4.6,
+   "y": 38.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "statue_hooded",
+   "folder": "Props",
+   "x": 41.4,
+   "y": 38.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.5,
+   "solidWidth": 0.8,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 5.0,
+   "y": 20.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 41.0,
+   "y": 20.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 5.0,
+   "y": 32.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 41.0,
+   "y": 32.0,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 5.0,
+   "y": 43.6,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "candle_stand",
+   "folder": "Props",
+   "x": 41.0,
+   "y": 43.6,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 2.0,
+   "solidWidth": 0.5,
+   "solidHeight": 0.3
+  },
+  {
+   "sprite": "skull",
+   "folder": "Props",
+   "x": 9.5,
+   "y": 35.6,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "bones",
+   "folder": "Props",
+   "x": 37.5,
+   "y": 18.5,
+   "flip": false,
+   "layer": "floor",
+   "width": 1.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "blood_stain",
+   "folder": "Props",
+   "x": 7.5,
+   "y": 41.0,
+   "flip": false,
+   "layer": "floor",
+   "width": 2.0,
+   "height": 1.0
+  },
+  {
+   "sprite": "brazier",
+   "folder": "Props",
+   "x": 18.0,
+   "y": 51.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.5,
+   "solidWidth": 0.7,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "brazier",
+   "folder": "Props",
+   "x": 27.5,
+   "y": 51.4,
+   "flip": false,
+   "layer": "object",
+   "width": 1.0,
+   "height": 1.5,
+   "solidWidth": 0.7,
+   "solidHeight": 0.5
+  },
+  {
+   "sprite": "rf_banner_red",
+   "folder": "Props",
+   "x": 20.0,
+   "y": 49.6,
+   "flip": false,
+   "layer": "wall",
+   "width": 2.0,
+   "height": 2.5625
+  },
+  {
+   "sprite": "rf_banner_red",
+   "folder": "Props",
+   "x": 25.5,
+   "y": 49.6,
+   "flip": false,
+   "layer": "wall",
+   "width": 2.0,
+   "height": 2.5625
+  },
+  {
+   "sprite": "rf_vase",
+   "folder": "Props",
+   "x": 18.5,
+   "y": 58.0,
+   "flip": false,
+   "layer": "object",
+   "width": 0.75,
+   "height": 1.0,
+   "solidWidth": 0.6,
+   "solidHeight": 0.4
+  },
+  {
+   "sprite": "rf_vase",
+   "folder": "Props",
+   "x": 27.0,
+   "y": 58.0,
+   "flip": false,
+   "layer": "object",
+   "width": 0.75,
+   "height": 1.0,
+   "solidWidth": 0.6,
+   "solidHeight": 0.4
+  }
+ ],
+ "lights": [
+  {
+   "x": 23.0,
+   "y": 27.0,
+   "radius": 21.98490391154803,
+   "intensity": 0.5,
+   "color": [
+    1.0,
+    0.6,
+    0.38
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 23.0,
+   "y": 54.5,
+   "radius": 6.3,
+   "intensity": 0.6,
+   "color": [
+    1.0,
+    0.6,
+    0.38
+   ],
+   "flicker": false,
+   "kind": "room"
+  },
+  {
+   "x": 22.5,
+   "y": 11.5,
+   "radius": 9.0,
+   "intensity": 0.5,
+   "color": [
+    0.75,
+    0.25,
+    0.25
+   ],
+   "flicker": false,
+   "kind": "window"
+  },
+  {
+   "x": 8.0,
+   "y": 11.0,
+   "radius": 5.0,
+   "intensity": 0.4,
+   "color": [
+    0.55,
+    0.6,
+    1.0
+   ],
+   "flicker": false,
+   "kind": "window"
+  },
+  {
+   "x": 16.0,
+   "y": 11.0,
+   "radius": 5.0,
+   "intensity": 0.4,
+   "color": [
+    0.55,
+    0.6,
+    1.0
+   ],
+   "flicker": false,
+   "kind": "window"
+  },
+  {
+   "x": 29.0,
+   "y": 11.0,
+   "radius": 5.0,
+   "intensity": 0.4,
+   "color": [
+    0.55,
+    0.6,
+    1.0
+   ],
+   "flicker": false,
+   "kind": "window"
+  },
+  {
+   "x": 37.0,
+   "y": 11.0,
+   "radius": 5.0,
+   "intensity": 0.4,
+   "color": [
+    0.55,
+    0.6,
+    1.0
+   ],
+   "flicker": false,
+   "kind": "window"
+  },
+  {
+   "x": 22.5,
+   "y": 11.2,
+   "radius": 6.5,
+   "intensity": 1.1,
+   "color": [
+    1.0,
+    0.72,
+    0.42
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 17.0,
+   "y": 12.200000000000001,
+   "radius": 5.0,
+   "intensity": 1.15,
+   "color": [
+    1.0,
+    0.55,
+    0.25
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 28.0,
+   "y": 12.200000000000001,
+   "radius": 5.0,
+   "intensity": 1.15,
+   "color": [
+    1.0,
+    0.55,
+    0.25
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 19.5,
+   "y": 9.6,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 25.5,
+   "y": 9.6,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 5.0,
+   "y": 18.4,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 41.0,
+   "y": 18.4,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 5.0,
+   "y": 30.4,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 41.0,
+   "y": 30.4,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 5.0,
+   "y": 42.0,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 41.0,
+   "y": 42.0,
+   "radius": 3.8,
+   "intensity": 0.9,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 9.5,
+   "y": 35.1,
+   "radius": 1.8,
+   "intensity": 0.45,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 18.0,
+   "y": 50.199999999999996,
+   "radius": 5.0,
+   "intensity": 1.15,
+   "color": [
+    1.0,
+    0.55,
+    0.25
+   ],
+   "flicker": true,
+   "kind": "prop"
+  },
+  {
+   "x": 27.5,
+   "y": 50.199999999999996,
+   "radius": 5.0,
+   "intensity": 1.15,
+   "color": [
+    1.0,
+    0.55,
+    0.25
+   ],
+   "flicker": true,
+   "kind": "prop"
+  }
+ ]
+}

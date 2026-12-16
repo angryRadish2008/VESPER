@@ -2,20 +2,27 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
-using UnityEngine.Tilemaps;
 
-// Будує три акти гри зі схем (ASCII-карт) у сценах.
+// Будує три акти гри з готових карт (Tools/ContentGen/gen_levels.py → Assets/Art/Generated/Levels).
+// Для кожного акту є три файли:
+//   actN_back.png  — підлога і стіни (під персонажами)
+//   actN_front.png — верх стін (над персонажами, щоб стіна закривала ноги)
+//   actN.json      — колізії стін, предмети, світло і клітинки з ігровими об'єктами
 // Шаблон — оригінальна пісочниця (Church_Level1_Sandbox.unity): з неї копіюються Гравець, камери, UI тощо.
 // Меню: Vesper → Build Levels.
 //
-// Легенда карти:
-//   '#' стіна (колона/лавка)     ' ' порожньо (стіна, якщо поруч підлога)   '.' підлога
+// Ігрові символи в полі "logic" файлу actN.json (одна літера = одна клітинка 16×16 пікселів):
+//   '#' стіна                    '.' підлога
 //   'P' старт гравця             '1'-'9' культисти                           'a'-'i' їхні точки патруля
 //   'C' глава культу             'L' важіль                                  'D' зачинені двері
 //   'K' ключ                     'N' записка                                 'T' зона думки
 //   'H' схованка                 'B' батарейка                               'X' вихід у наступну сцену
-//   'A' вівтар (кінцівка)        '*' світло свічки                           '^' холодне світло вікна
+//   'A' вівтар (кінцівка)
+// Щоб змінити карту: правте Tools/ContentGen/levels_vesper.py, запустіть
+//   python3 Tools/ContentGen/gen_levels.py
+// і знову Vesper → Build Levels.
 public static class VesperLevelBuilder
 {
     // ------------------------------------------------------------------
@@ -32,11 +39,10 @@ public static class VesperLevelBuilder
     private const string PrefabsRoot = "Assets/Prefabs";
     private const string PrefabsFolder = "Assets/Prefabs/Level";
     private const string EnemyPrefabPath = "Assets/Prefabs/Level/Enemy_Cultist.prefab";
-    private const string HidingPrefabPath = "Assets/Prefabs/Level/HidingSpot.prefab";
 
-    // GUID тайлів підлоги і стін
-    private const string FloorTileGuid = "ed03a7e54beccb54c987a930aa3d36cc";
-    private const string WallTileGuid = "9cdfa6cf3859d0a46b96be1748cea60c";
+    // Матеріал, з яким спрайт гравця освітлюється 2D-світлом (у темряві гравця не видно без ліхтаря)
+    private const string SpriteLitMaterialPath =
+        "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Lit-Default.mat";
 
     // ------------------------------------------------------------------
     // Налаштування, які легко міняти
@@ -45,20 +51,31 @@ public static class VesperLevelBuilder
     private const float VisionScale = 2f;
     // Скільки секунд ворог стоїть на точці патруля, якщо не вказано інакше
     private const float DefaultWaitTime = 1f;
-    // Світло свічки
-    private static readonly Color CandleColor = new Color(1f, 0.7f, 0.4f, 1f);
-    private const float CandleRadius = 3.5f;
-    private const float CandleIntensity = 0.9f;
-    // Холодне світло вікна
-    private static readonly Color WindowColor = new Color(0.55f, 0.65f, 1f, 1f);
-    private const float WindowRadius = 4.5f;
-    private const float WindowIntensity = 0.6f;
     // Розмір зони думки (у клітинках)
     private const float ThoughtZoneSize = 3f;
-    // Розмір схованки у світі
+    // Розмір зони, з якої можна взаємодіяти з важелем, ключем, запискою
+    private const float PickupZoneSize = 2f;
+    // Розмір зони схованки
     private const float HidingSpotSize = 1.6f;
-    // Порядок відображення простих об'єктів
-    private const int VisualSortingOrder = 5;
+    // Найтемніше загальне світло рівня (менше — у кутках зовсім нічого не видно навіть з ліхтарем)
+    private const float MinimumAmbient = 0.06f;
+    // Слабке світло навколо гравця, щоб він бачив себе в темряві
+    private static readonly Color PlayerAuraColor = new Color(0.85f, 0.8f, 0.75f, 1f);
+    private const float PlayerAuraRadius = 1.8f;
+    private const float PlayerAuraIntensity = 0.35f;
+    private const string PlayerAuraName = "PlayerAura";
+    // Світло над відчиненими дверима — щоб було видно, куди йти далі
+    private static readonly Color DoorLightColor = new Color(1f, 0.78f, 0.5f, 1f);
+    private const float DoorLightRadius = 4.5f;
+    private const float DoorLightIntensity = 1.1f;
+
+    // Порядок відображення (більше — ближче до камери)
+    private const int BackSortingOrder = -100;      // підлога і стіни
+    private const int WallPropSortingOrder = -90;   // вікна, банери, хрести на стінах
+    private const int FloorPropSortingOrder = -80;  // плями, кола, книжки на підлозі
+    private const int VisionConeSortingOrder = -70; // конус зору ворога лежить на підлозі
+    private const int VisualSortingOrder = 5;       // важелі, записки, ключі — завжди видно
+    private const int FrontSortingOrder = 100;      // верх стін над усім
 
     private const string GeneratedRootName = "Generated_Level";
 
@@ -71,129 +88,16 @@ public static class VesperLevelBuilder
     {
         public int number;
         public string scenePath;
+        public string layout;          // назва файлів карти: act1 → act1.json, act1_back.png, act1_front.png
         public string nextScene;
         public string actTitle;
         public string objective;
         public float distortion;
         public DoorRule doorRule;
-        public string[] noteIds;
-        public string[] thoughtIds;
+        public string doorLockedMessage;
+        public string doorOpenedMessage;
         public Dictionary<char, float> waitTimes;
-        public string[] map;
     }
-
-    private static readonly string[] Act1Map =
-    {
-        "                   ..XXXX..",
-        "  .........L.      ........      ..........B",
-        "  .*.........      ........      ...........",
-        "  .......3...        DDDD        ...........",
-        "  ...........   ...*......*...   ...........",
-        "  N..........   ......4.......   N....*.....",
-        "  ...........   ...T..........   ...........",
-        "  .......c...   ..............   ...........",
-        "  .....T.....   ...###..###...   ...........",
-        "  ...........   H.............   ...........",
-        "      ...       ..............       ...",
-        "      ...       ...###..###...       ...",
-        "      ...       ^............^       ...",
-        "  .....*.....   ..............   H....*.....",
-        "  ..1.....a..   ...###..###...   ..b.....b..",
-        "  ...........   ..............   ...........",
-        "  ..........................................",
-        "  L...........T....###..###................L",
-        "  ...........................H..............",
-        "  ...........   ..............   ...........",
-        "  ..a.....a..   ...###..###...   ..2.....b..",
-        "  ..........H   ..............   ...........",
-        "                ......d.......",
-        "                ..............",
-        "                    ......",
-        "                    ......",
-        "                 ............",
-        "                 N....^.....N",
-        "                 .....T......",
-        "                 ............",
-        "                 .....P......",
-        "                 ............",
-    };
-
-    private static readonly string[] Act2Map =
-    {
-        "  XXX.......      *N...K.....*",
-        "  .......*..      ............",
-        "  ..........      ...4....d...",
-        "  ..........      ............",
-        "  ..........      ............",
-        "  ..........      ..3......c..",
-        "     ...          ............",
-        "     DDD              ....",
-        "     ...              .T..",
-        "  ..........  ....................  ..........",
-        "  N.........  ^..................^  .........N",
-        "  ..........  ..1..............a..  ..5.......",
-        "  ............................................",
-        "  ................##........##................",
-        "  ................##........##................",
-        "  ........N.  ....................  .......e..",
-        "  H.........  H...................  ..........",
-        "              .........*.........N",
-        "              ....##........##....",
-        "  ....*.....  ....##........##....  B.........",
-        "  ..........  ....................  ..........",
-        "  ..........  .2................b.  ..........",
-        "  ......................................T.....",
-        "  N........T..................................",
-        "  ................##........##................",
-        "  ..........  ....##........##...H  ..........",
-        "  ..........  ....................  .........N",
-        "  ....B.....  ^.a..............a..  ....*.....",
-        "              ............H.......",
-        "                     ......",
-        "                     ......",
-        "                     ..T...",
-        "                     ......",
-        "                     ..P...",
-        "                     ......",
-    };
-
-    private static readonly string[] Act3Map =
-    {
-        "                     ......",
-        "                     ..P...",
-        "                     ......",
-        "                     ..T...",
-        "                     N.....",
-        "                     ......",
-        "                      ....",
-        "                      ....",
-        "        *..............................H",
-        "        ..1.....a......3.......b.....b..",
-        "  B.... ................................ ....N",
-        "  ..... ....##....##........##....##.... .....",
-        "  ..... ....##....##........##....##.... .....",
-        "  ..*......................................*..",
-        "  ......H..............*......................",
-        "  ..... ................................ .....",
-        "  ..... ....##....##........##....##.... .....",
-        "  N.... ....##....##........##....##.... ....B",
-        "        ..a.....a......c.......b.....2..",
-        "        ...............................*",
-        "                      ....",
-        "                      ....",
-        "                      .T..",
-        "            *......................H",
-        "            ........................",
-        "            ..4..................d..",
-        "            ...........T............",
-        "            ........................",
-        "            ........................",
-        "            ...........C............",
-        "            ........................",
-        "            .......##......##.......",
-        "            .......##.*A*..##.......",
-        "            H......##......##......*",
-    };
 
     private static ActSpec GetAct(int number)
     {
@@ -202,40 +106,87 @@ public static class VesperLevelBuilder
             case 1:
                 return new ActSpec
                 {
-                    number = 1, scenePath = OriginalScene, nextScene = "Level2",
-                    actTitle = "Акт I. Покинута церква",
-                    objective = "Вихід замкнено. Знайди три механізми, які стережуть культисти.",
+                    number = 1, scenePath = OriginalScene, layout = "act1", nextScene = "Level2",
+                    actTitle = "Акт I. Склеп під церквою",
+                    objective = "Ґрати на сходах опущено. Знайди три механізми — їх стережуть культисти.",
                     distortion = 0.4f, doorRule = DoorRule.Switches,
-                    noteIds = new[] { "journal_1", "wanted_1", "flyer", "memory_fridge" },
-                    thoughtIds = new[] { "act1_door", "act1_smell", "act1_guard", "act1_start" },
-                    waitTimes = new Dictionary<char, float> { { '1', 1f }, { '2', 1f }, { '3', 2.5f }, { '4', 2f } },
-                    map = Act1Map
+                    doorLockedMessage = "Ґрати опущено. Десь у склепі мають бути механізми...",
+                    doorOpenedMessage = "Десь нагорі брязнули ґрати. Вихід на сходах відкрито!",
+                    waitTimes = new Dictionary<char, float> { { '1', 1f }, { '2', 1f }, { '3', 2.5f }, { '4', 2f } }
                 };
             case 2:
                 return new ActSpec
                 {
-                    number = 2, scenePath = Level2Scene, nextScene = "Level3",
-                    actTitle = "Акт II. Головна зала",
-                    objective = "Знайди ключ від сходів униз. Його стережуть.",
+                    number = 2, scenePath = Level2Scene, layout = "act2", nextScene = "Level3",
+                    actTitle = "Акт II. Головний коридор",
+                    objective = "Знайди ключ від великої зали. Його стережуть.",
                     distortion = 0.7f, doorRule = DoorRule.Key,
-                    noteIds = new[] { "journal_3", "drawing", "journal_2", "diary", "wanted_2", "newspaper", "herbs" },
-                    thoughtIds = new[] { "act2_key", "act2_voice", "act2_family", "act2_start" },
-                    waitTimes = new Dictionary<char, float> { { '1', 0f }, { '2', 1.5f }, { '3', 2f }, { '4', 2.5f }, { '5', 1.5f } },
-                    map = Act2Map
+                    doorLockedMessage = "Двері до великої зали зачинено. Потрібен ключ.",
+                    doorOpenedMessage = "Двері до великої зали відчинено.",
+                    waitTimes = new Dictionary<char, float>
+                        { { '1', 0f }, { '2', 1.5f }, { '3', 2f }, { '4', 2.5f }, { '5', 1.5f }, { '6', 1f } }
                 };
             default:
                 return new ActSpec
                 {
-                    number = 3, scenePath = Level3Scene, nextScene = "",
-                    actTitle = "Акт III. Підземелля обрядів",
-                    objective = "Спустися до вівтаря. Там на тебе чекають.",
+                    number = 3, scenePath = Level3Scene, layout = "act3", nextScene = "",
+                    actTitle = "Акт III. Велика зала",
+                    objective = "Підійди до вівтаря. Там на тебе чекають.",
                     distortion = 1f, doorRule = DoorRule.None,
-                    noteIds = new[] { "police_report", "leader_letter", "rite" },
-                    thoughtIds = new[] { "act3_start", "act3_altar", "leader" },
-                    waitTimes = new Dictionary<char, float> { { '1', 0f }, { '2', 0f }, { '3', 2f }, { '4', 2f } },
-                    map = Act3Map
+                    waitTimes = new Dictionary<char, float> { { '1', 0f }, { '2', 0f }, { '3', 2f }, { '4', 2f } }
                 };
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Дані з actN.json (назви полів — як у файлі)
+    // ------------------------------------------------------------------
+    [System.Serializable]
+    private class LevelData
+    {
+        public string name;
+        public int width;
+        public int height;
+        public float[] ambient;        // колір r, g, b і яскравість загального світла
+        public string hidingSprite;
+        public FacingData[] facings;
+        public IdCell[] notes;
+        public IdCell[] thoughts;
+        public string[] logic;
+        public RectData[] colliders;
+        public PropData[] props;
+        public LightData[] lights;
+    }
+
+    [System.Serializable] private class FacingData { public string enemy; public float x; public float y; }
+    [System.Serializable] private class IdCell { public int x; public int y; public string id; }
+    [System.Serializable] private class RectData { public int x; public int y; public int w; public int h; }
+
+    [System.Serializable]
+    private class PropData
+    {
+        public string sprite;
+        public string folder;          // Props або Sprites
+        public float x;                // низ спрайта по центру, у клітинках від лівого верхнього кута
+        public float y;
+        public bool flip;
+        public string layer;           // wall, floor або object
+        public float width;
+        public float height;
+        public float solidWidth;       // 0 — крізь предмет можна пройти
+        public float solidHeight;
+    }
+
+    [System.Serializable]
+    private class LightData
+    {
+        public float x;
+        public float y;
+        public float radius;
+        public float intensity;
+        public float[] color;
+        public bool flicker;
+        public string kind;            // room, prop або window
     }
 
     // ------------------------------------------------------------------
@@ -263,6 +214,7 @@ public static class VesperLevelBuilder
         if (!EnsureTemplate()) return null;
 
         EnsurePrefabs();
+        EnableYSorting();
         string s1 = BuildAct(GetAct(1));
         string s2 = BuildAct(GetAct(2));
         string s3 = BuildAct(GetAct(3));
@@ -293,6 +245,7 @@ public static class VesperLevelBuilder
         if (!EnsureTemplate()) return;
 
         EnsurePrefabs();
+        EnableYSorting();
         string summary = BuildAct(GetAct(act));
         UpdateBuildSettings();
         VesperDialogs.Show("Vesper — рівень зібрано", summary, "Добре");
@@ -328,21 +281,17 @@ public static class VesperLevelBuilder
     }
 
     // ------------------------------------------------------------------
-    // Крок B — префаби ворога і схованки
+    // Крок B — префаб ворога
     // ------------------------------------------------------------------
     private static void EnsurePrefabs()
     {
-        bool hasEnemy = AssetDatabase.LoadAssetAtPath<GameObject>(EnemyPrefabPath) != null;
-        bool hasHiding = AssetDatabase.LoadAssetAtPath<GameObject>(HidingPrefabPath) != null;
-        if (hasEnemy && hasHiding) return;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(EnemyPrefabPath) != null) return;
 
         EnsureFolder(PrefabsRoot);
         EnsureFolder(PrefabsFolder);
 
         Scene scene = EditorSceneManager.OpenScene(TemplateScene, OpenSceneMode.Single);
-
-        if (!hasEnemy) CreateEnemyPrefab(scene);
-        if (!hasHiding) CreateHidingPrefab(scene);
+        CreateEnemyPrefab(scene);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -408,63 +357,20 @@ public static class VesperLevelBuilder
         Debug.Log("Vesper: створено префаб ворога " + EnemyPrefabPath);
     }
 
-    private static void CreateHidingPrefab(Scene scene)
-    {
-        HidingSpot spot = FindFirstInScene<HidingSpot>(scene);
-        GameObject copy;
-
-        if (spot != null)
-        {
-            copy = Object.Instantiate(spot.gameObject);
-            copy.name = "HidingSpot";
-            SetLayerRecursively(copy, 0);
-
-            foreach (Collider2D col in copy.GetComponents<Collider2D>())
-                Object.DestroyImmediate(col);
-
-            BoxCollider2D box = copy.AddComponent<BoxCollider2D>();
-            box.isTrigger = true;
-            Vector3 s = copy.transform.lossyScale;
-            box.size = new Vector2(HidingSpotSize / SafeScale(s.x), HidingSpotSize / SafeScale(s.y));
-
-            HidingSpot hs = copy.GetComponent<HidingSpot>();
-            hs.hidePosition = null;
-            hs.exitPosition = null;
-            hs.promptUI = null;
-        }
-        else
-        {
-            // У шаблоні схованки немає — робимо просту
-            copy = new GameObject("HidingSpot");
-            SpriteRenderer sr = copy.AddComponent<SpriteRenderer>();
-            sr.sprite = UiSprite();
-            sr.color = new Color(0.3f, 0.22f, 0.15f, 1f);
-            copy.transform.localScale = new Vector3(1.2f, 1.2f, 1f);
-            copy.AddComponent<HidingSpot>();
-            BoxCollider2D box = copy.AddComponent<BoxCollider2D>();
-            box.isTrigger = true;
-        }
-
-        PrefabUtility.SaveAsPrefabAsset(copy, HidingPrefabPath);
-        Object.DestroyImmediate(copy);
-        Debug.Log("Vesper: створено префаб схованки " + HidingPrefabPath);
-    }
-
-    private static float SafeScale(float v)
-    {
-        return Mathf.Abs(v) < 0.0001f ? 1f : Mathf.Abs(v);
-    }
-
-    private static void SetLayerRecursively(GameObject go, int layer)
-    {
-        go.layer = layer;
-        foreach (Transform child in go.transform)
-            SetLayerRecursively(child.gameObject, layer);
-    }
-
     private static Sprite UiSprite()
     {
         return AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+    }
+
+    private static int ObstaclesLayer()
+    {
+        int layer = LayerMask.NameToLayer("Obstacles");
+        if (layer < 0)
+        {
+            Debug.LogWarning("Vesper: шар 'Obstacles' не знайдено — використовую Default.");
+            layer = 0;
+        }
+        return layer;
     }
 
     // ------------------------------------------------------------------
@@ -474,22 +380,34 @@ public static class VesperLevelBuilder
     {
         public ActSpec spec;
         public string sceneName;
-        public Tilemap floor;
-        public Tilemap walls;
+        public LevelData data;
         public int W, H;
         public char[][] grid;
-        public int levers, batteries, notes, thoughts, hidings, candles, windows, doors, exits, enemies;
+        public int playerSortingOrder = 1;
+        public int levers, batteries, notes, thoughts, hidings, lights, props, doors, exits, enemies;
         public List<LeverSwitch> leverList = new List<LeverSwitch>();
+        public List<SpriteRenderer> doorRenderers = new List<SpriteRenderer>();
+        public bool hasAltarProp;
         public EnemyAi leader;
         public GameObject gameOverPanel;
         public PlayerController playerController;
-        public Transform enemiesGroup, waypointsGroup, interactablesGroup, notesGroup, thoughtsGroup,
-                         hidingGroup, lightsGroup, exitsGroup;
+        public Transform environmentGroup, propsGroup, enemiesGroup, waypointsGroup, interactablesGroup,
+                         notesGroup, thoughtsGroup, hidingGroup, lightsGroup, exitsGroup;
     }
 
     private static string BuildAct(ActSpec spec)
     {
         string sceneName = System.IO.Path.GetFileNameWithoutExtension(spec.scenePath);
+
+        // 0. Карта рівня
+        LevelData data = LoadLevelData(spec.layout);
+        if (data == null)
+        {
+            string err = "Акт " + spec.number + ": не знайдено карту " + VesperContentTools.LevelsFolder + "/" +
+                         spec.layout + ".json — збірку пропущено.";
+            Debug.LogError("Vesper: " + err);
+            return err;
+        }
 
         // 1. Копіюємо шаблон у цільову сцену.
         // Відкриту сцену перезаписувати не можна — спершу відкриваємо порожню
@@ -513,7 +431,8 @@ public static class VesperLevelBuilder
         }
         Scene scene = EditorSceneManager.OpenScene(spec.scenePath, OpenSceneMode.Single);
 
-        BuildContext ctx = new BuildContext { spec = spec, sceneName = sceneName };
+        BuildContext ctx = new BuildContext { spec = spec, sceneName = sceneName, data = data };
+        ParseLogic(ctx);
 
         // 2. Беремо посилання зі старого ворога перед видаленням
         EnemyAi sandboxEnemy = FindFirstInScene<EnemyAi>(scene);
@@ -522,30 +441,23 @@ public static class VesperLevelBuilder
             ctx.gameOverPanel = sandboxEnemy.GameOverPanel;
             ctx.playerController = sandboxEnemy.playerController;
         }
-        else
+        GameObject playerObj = FindPlayer();
+        if (ctx.playerController == null && playerObj != null)
+            ctx.playerController = playerObj.GetComponent<PlayerController>();
+        if (playerObj != null)
         {
-            GameObject playerObj = FindPlayer();
-            if (playerObj != null) ctx.playerController = playerObj.GetComponent<PlayerController>();
+            SpriteRenderer psr = playerObj.GetComponent<SpriteRenderer>();
+            if (psr != null) ctx.playerSortingOrder = psr.sortingOrder;
         }
 
-        // 3. Видаляємо вміст пісочниці
+        // 3. Видаляємо вміст пісочниці (старі тайлмапи, ворог, схованка)
         ClearSandboxContent(scene);
 
-        // 4. Тайлмапи
-        if (!PrepareTilemaps(ctx))
-        {
-            string err = "Акт " + spec.number + ": не знайдено Tilemap-и в шаблоні — збірку пропущено.";
-            Debug.LogError("Vesper: " + err);
-            return err;
-        }
-
-        // 5. Розбір карти
-        ParseMap(ctx);
-        PaintTiles(ctx);
-
-        // 6. Кореневий об'єкт і групи
+        // 4. Кореневий об'єкт і групи
         GameObject root = new GameObject(GeneratedRootName);
         Undo.RegisterCreatedObjectUndo(root, "Vesper: " + GeneratedRootName);
+        ctx.environmentGroup = MakeGroup(root.transform, "Environment");
+        ctx.propsGroup = MakeGroup(root.transform, "Props");
         ctx.enemiesGroup = MakeGroup(root.transform, "Enemies");
         ctx.waypointsGroup = MakeGroup(root.transform, "Waypoints");
         ctx.interactablesGroup = MakeGroup(root.transform, "Interactables");
@@ -555,34 +467,41 @@ public static class VesperLevelBuilder
         ctx.lightsGroup = MakeGroup(root.transform, "Lights");
         ctx.exitsGroup = MakeGroup(root.transform, "Exits");
 
-        // 7. Гравець, камери, точка входу
+        // 5. Підлога, стіни, колізії, предмети
+        BuildEnvironment(ctx);
+        BuildProps(ctx);
+
+        // 6. Гравець, камери, точка входу
         PlacePlayer(ctx, root.transform);
 
-        // 8-9. Вороги
+        // 7. Вороги
         BuildEnemies(ctx);
 
-        // 10-14. Прості об'єкти
+        // 8. Ігрові об'єкти
         BuildSimpleObjects(ctx);
         BuildDoors(ctx);
         BuildExits(ctx);
-        BuildAltar(ctx, root.transform);
+        BuildAltar(ctx);
 
-        // 15. Інтерфейс, світло, звук, режисер історії
+        // 9. Інтерфейс, світло, звук, режисер історії
         try { VesperUIBuilder.SetupLevelScene(); } catch (System.Exception e) { Debug.LogException(e); }
         try { VesperAtmosphereTools.SetupLighting(); } catch (System.Exception e) { Debug.LogException(e); }
+        try { BuildLights(ctx); } catch (System.Exception e) { Debug.LogException(e); }
+        try { SetupPlayerVisual(); } catch (System.Exception e) { Debug.LogException(e); }
+        try { SetupCameraBackground(); } catch (System.Exception e) { Debug.LogException(e); }
         try { VesperAtmosphereTools.AddAudioManager(); } catch (System.Exception e) { Debug.LogException(e); }
         try { VesperStoryTools.AddStoryDirector(root.transform, spec.actTitle, spec.objective, spec.distortion); }
         catch (System.Exception e) { Debug.LogException(e); }
         try { VesperContentTools.ApplyToOpenScene(); } catch (System.Exception e) { Debug.LogException(e); }
 
-        // 16. Зберігаємо
+        // 10. Зберігаємо
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
 
         string summary = "Акт " + spec.number + " зібрано: ворогів " + ctx.enemies + ", важелів " + ctx.levers +
                          ", записок " + ctx.notes + ", думок " + ctx.thoughts + ", схованок " + ctx.hidings +
                          ", батарейок " + ctx.batteries + ", дверей " + ctx.doors + ", виходів " + ctx.exits +
-                         ", свічок " + ctx.candles + ", вікон " + ctx.windows + ".";
+                         ", предметів " + ctx.props + ", світильників " + ctx.lights + ".";
         Debug.Log("Vesper: " + summary);
         return summary;
     }
@@ -600,12 +519,55 @@ public static class VesperLevelBuilder
         catch (UnityException) { return null; }
     }
 
+    // --- Крок 0: карта ---
+    private static LevelData LoadLevelData(string layout)
+    {
+        string path = VesperContentTools.LevelsFolder + "/" + layout + ".json";
+        if (!System.IO.File.Exists(path)) return null;
+        LevelData data = JsonUtility.FromJson<LevelData>(System.IO.File.ReadAllText(path));
+        if (data == null || data.logic == null || data.logic.Length == 0) return null;
+        return data;
+    }
+
+    private static void ParseLogic(BuildContext ctx)
+    {
+        ctx.H = ctx.data.logic.Length;
+        ctx.W = ctx.data.width;
+        ctx.grid = new char[ctx.H][];
+        for (int y = 0; y < ctx.H; y++)
+            ctx.grid[y] = ctx.data.logic[y].PadRight(ctx.W, '#').ToCharArray();
+    }
+
+    // Центр клітинки у світі. Карта стоїть центром у (0, 0), 1 клітинка = 1 одиниця Unity
+    private static Vector3 WorldOf(BuildContext ctx, int col, int row)
+    {
+        return new Vector3(col + 0.5f - ctx.W / 2f, ctx.H / 2f - row - 0.5f, 0f);
+    }
+
+    // Точка у світі для координат у клітинках (x вправо, y вниз від лівого верхнього кута)
+    private static Vector3 WorldPoint(BuildContext ctx, float x, float y)
+    {
+        return new Vector3(x - ctx.W / 2f, ctx.H / 2f - y, 0f);
+    }
+
     // --- Крок 3: очищення ---
     private static void ClearSandboxContent(Scene scene)
     {
         DestroyAllWith<EnemyAi>(scene);
         DestroyAllWith<HidingSpot>(scene);
         DestroyAllWith<SpumEnemyVisuals>(scene);
+
+        // Старі тайлмапи пісочниці: прибираємо разом з їхнім Grid
+        List<GameObject> grids = new List<GameObject>();
+        foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (UnityEngine.Tilemaps.Tilemap map in root.GetComponentsInChildren<UnityEngine.Tilemaps.Tilemap>(true))
+            {
+                Grid grid = map.GetComponentInParent<Grid>();
+                GameObject target = grid != null ? grid.gameObject : map.gameObject;
+                if (!grids.Contains(target)) grids.Add(target);
+            }
+        foreach (GameObject g in grids)
+            if (g != null) Object.DestroyImmediate(g);
 
         foreach (GameObject root in scene.GetRootGameObjects())
         {
@@ -629,147 +591,189 @@ public static class VesperLevelBuilder
         }
     }
 
-    // --- Крок 4: тайлмапи ---
-    private static bool PrepareTilemaps(BuildContext ctx)
+    // --- Крок 5: підлога, стіни, колізії ---
+    private static void BuildEnvironment(BuildContext ctx)
     {
-        Tilemap[] maps = Object.FindObjectsByType<Tilemap>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        Tilemap walls = null;
-        Tilemap floor = null;
+        string folder = VesperContentTools.LevelsFolder + "/";
+        Sprite back = AssetDatabase.LoadAssetAtPath<Sprite>(folder + ctx.spec.layout + "_back.png");
+        Sprite front = AssetDatabase.LoadAssetAtPath<Sprite>(folder + ctx.spec.layout + "_front.png");
+        if (back == null || front == null)
+            Debug.LogError("Vesper: не знайдено картинки рівня " + folder + ctx.spec.layout +
+                           "_back/_front.png (Vesper → Content → Reimport generated files).");
 
-        foreach (Tilemap m in maps)
+        MakeImage("Floor_and_Walls", back, BackSortingOrder, ctx.environmentGroup);
+        MakeImage("Wall_Tops", front, FrontSortingOrder, ctx.environmentGroup);
+
+        // Колізії стін: прямокутники з файлу карти, усі на одному об'єкті
+        GameObject walls = new GameObject("Wall_Colliders");
+        walls.layer = ObstaclesLayer();
+        walls.transform.SetParent(ctx.environmentGroup, false);
+        if (ctx.data.colliders != null)
         {
-            if (m.GetComponent<TilemapCollider2D>() != null) { walls = m; break; }
-        }
-        if (walls == null)
-        {
-            foreach (Tilemap m in maps)
-                if (m.name.Contains("Wall")) { walls = m; break; }
-        }
-        foreach (Tilemap m in maps)
-        {
-            if (m != walls && m.name.Contains("Floor")) { floor = m; break; }
-        }
-        if (floor == null)
-        {
-            foreach (Tilemap m in maps)
-                if (m != walls) { floor = m; break; }
-        }
-        if (walls == null || floor == null) return false;
-
-        ctx.walls = walls;
-        ctx.floor = floor;
-
-        // Беремо тайли за GUID, інакше — найчастіший тайл у тайлмапі
-        floorTile = LoadTile(FloorTileGuid) ?? MostFrequentTile(floor);
-        wallTile = LoadTile(WallTileGuid) ?? MostFrequentTile(walls);
-        if (floorTile == null) Debug.LogWarning("Vesper: не знайдено тайл підлоги.");
-        if (wallTile == null) Debug.LogWarning("Vesper: не знайдено тайл стіни.");
-
-        floor.ClearAllTiles();
-        walls.ClearAllTiles();
-        return true;
-    }
-
-    private static TileBase floorTile;
-    private static TileBase wallTile;
-
-    private static TileBase LoadTile(string guid)
-    {
-        string path = AssetDatabase.GUIDToAssetPath(guid);
-        if (string.IsNullOrEmpty(path)) return null;
-        return AssetDatabase.LoadAssetAtPath<TileBase>(path);
-    }
-
-    private static TileBase MostFrequentTile(Tilemap map)
-    {
-        Dictionary<TileBase, int> counts = new Dictionary<TileBase, int>();
-        BoundsInt b = map.cellBounds;
-        for (int x = b.xMin; x < b.xMax; x++)
-        {
-            for (int y = b.yMin; y < b.yMax; y++)
+            foreach (RectData r in ctx.data.colliders)
             {
-                TileBase t = map.GetTile(new Vector3Int(x, y, 0));
-                if (t == null) continue;
-                int n;
-                counts.TryGetValue(t, out n);
-                counts[t] = n + 1;
+                BoxCollider2D box = walls.AddComponent<BoxCollider2D>();
+                box.size = new Vector2(r.w, r.h);
+                box.offset = (Vector2)WorldPoint(ctx, r.x + r.w / 2f, r.y + r.h / 2f);
             }
         }
-        TileBase best = null;
-        int bestCount = 0;
-        foreach (KeyValuePair<TileBase, int> kv in counts)
+    }
+
+    private static void MakeImage(string name, Sprite sprite, int order, Transform parent)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.position = Vector3.zero;
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.sortingOrder = order;
+    }
+
+    // --- Крок 5: предмети (лавки, колони, ящики, свічки...) ---
+    private static void BuildProps(BuildContext ctx)
+    {
+        if (ctx.data.props == null) return;
+        int obstacles = ObstaclesLayer();
+
+        foreach (PropData p in ctx.data.props)
         {
-            if (kv.Value > bestCount) { best = kv.Key; bestCount = kv.Value; }
-        }
-        return best;
-    }
-
-    // --- Крок 5: карта ---
-    private static void ParseMap(BuildContext ctx)
-    {
-        // Довкола карти додаємо рамку з порожніх клітинок, щоб біля крайніх
-        // клітинок підлоги теж з'явилися стіни (інакше можна вийти за межі рівня)
-        string[] rows = ctx.spec.map;
-        int width = 0;
-        foreach (string r in rows) width = Mathf.Max(width, r.Length);
-
-        ctx.W = width + 2;
-        ctx.H = rows.Length + 2;
-        ctx.grid = new char[ctx.H][];
-        for (int y = 0; y < ctx.H; y++)
-        {
-            string line = (y == 0 || y == ctx.H - 1) ? "" : " " + rows[y - 1];
-            ctx.grid[y] = line.PadRight(ctx.W, ' ').ToCharArray();
-        }
-    }
-
-    private static Vector3Int CellOf(BuildContext ctx, int col, int row)
-    {
-        return new Vector3Int(col - ctx.W / 2, ctx.H / 2 - row, 0);
-    }
-
-    private static Vector3 WorldOf(BuildContext ctx, int col, int row)
-    {
-        return ctx.floor.GetCellCenterWorld(CellOf(ctx, col, row));
-    }
-
-    private static bool IsWalkable(BuildContext ctx, int col, int row)
-    {
-        if (col < 0 || row < 0 || col >= ctx.W || row >= ctx.H) return false;
-        char c = ctx.grid[row][col];
-        return c != '#' && c != ' ';
-    }
-
-    private static void PaintTiles(BuildContext ctx)
-    {
-        for (int row = 0; row < ctx.H; row++)
-        {
-            for (int col = 0; col < ctx.W; col++)
+            Sprite sprite = p.folder == "Sprites" ? VesperContentTools.LoadSprite(p.sprite)
+                                                  : VesperContentTools.LoadProp(p.sprite);
+            if (sprite == null)
             {
-                char c = ctx.grid[row][col];
-                Vector3Int cell = CellOf(ctx, col, row);
-
-                if (c == '#')
-                {
-                    ctx.walls.SetTile(cell, wallTile);
-                }
-                else if (c == ' ')
-                {
-                    // Порожнє місце біля підлоги — стіна
-                    bool near = false;
-                    for (int dy = -1; dy <= 1 && !near; dy++)
-                        for (int dx = -1; dx <= 1; dx++)
-                            if ((dx != 0 || dy != 0) && IsWalkable(ctx, col + dx, row + dy)) { near = true; break; }
-                    if (near) ctx.walls.SetTile(cell, wallTile);
-                }
-                else
-                {
-                    ctx.floor.SetTile(cell, floorTile);
-                }
+                Debug.LogWarning("Vesper: не знайдено спрайт предмета '" + p.sprite + "'.");
+                continue;
             }
+
+            SpriteRenderer sr = PlaceSprite(ctx, ctx.propsGroup, p.sprite, sprite, p.x, p.y, p.flip);
+            switch (p.layer)
+            {
+                case "wall": sr.sortingOrder = WallPropSortingOrder; break;
+                case "floor": sr.sortingOrder = FloorPropSortingOrder; break;
+                default:
+                    // Стоїть на підлозі: гравець заходить за предмет, коли він вище (північніше)
+                    sr.sortingOrder = ctx.playerSortingOrder;
+                    sr.spriteSortPoint = SpriteSortPoint.Pivot;
+                    break;
+            }
+
+            if (p.solidWidth > 0f && p.solidHeight > 0f)
+            {
+                // Колізія біля низу предмета (там, де він стоїть на підлозі)
+                GameObject solid = new GameObject("Solid");
+                solid.layer = obstacles;
+                solid.transform.SetParent(sr.transform, false);
+                solid.transform.position = WorldPoint(ctx, p.x, p.y - p.solidHeight / 2f);
+                BoxCollider2D box = solid.AddComponent<BoxCollider2D>();
+                box.size = new Vector2(p.solidWidth, p.solidHeight);
+            }
+
+            if (p.sprite.EndsWith("_closed")) ctx.doorRenderers.Add(sr);
+            if (p.sprite == "altar_big") ctx.hasAltarProp = true;
+            ctx.props++;
         }
-        ctx.floor.CompressBounds();
-        ctx.walls.CompressBounds();
+    }
+
+    // Ставить спрайт так, щоб його низ по центру був у точці (x, y) карти — з будь-якою точкою опори спрайта
+    private static SpriteRenderer PlaceSprite(BuildContext ctx, Transform parent, string name, Sprite sprite,
+                                              float x, float y, bool flip)
+    {
+        GameObject go = new GameObject(name);
+        Undo.RegisterCreatedObjectUndo(go, "Vesper: " + name);
+        go.transform.SetParent(parent, false);
+
+        float ppu = sprite.pixelsPerUnit;
+        float dx = (sprite.pivot.x - sprite.rect.width / 2f) / ppu;
+        float dy = sprite.pivot.y / ppu;
+        Vector3 bottom = WorldPoint(ctx, x, y);
+        go.transform.position = bottom + new Vector3(flip ? -dx : dx, dy, 0f);
+
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.flipX = flip;
+        return sr;
+    }
+
+    // --- Крок 9: світло з карти (кімнати, свічки, жаровні, вікна) ---
+    private static void BuildLights(BuildContext ctx)
+    {
+        // Загальне світло рівня — дуже темне: світло лише в центрах кімнат і біля вогню
+        Light2D global = VesperAtmosphereTools.FindGlobalLight();
+        float[] a = ctx.data.ambient;
+        if (global != null && a != null && a.Length >= 4)
+        {
+            Undo.RecordObject(global, "Vesper: ambient");
+            global.color = new Color(a[0], a[1], a[2], 1f);
+            global.intensity = Mathf.Max(MinimumAmbient, a[3]);
+            EditorUtility.SetDirty(global);
+        }
+
+        if (ctx.data.lights == null) return;
+        int n = 0;
+        foreach (LightData l in ctx.data.lights)
+        {
+            n++;
+            Color color = l.color != null && l.color.Length >= 3 ? new Color(l.color[0], l.color[1], l.color[2], 1f)
+                                                                 : Color.white;
+            string name = (string.IsNullOrEmpty(l.kind) ? "light" : l.kind) + "_" + n;
+            VesperAtmosphereTools.CreatePointLight(ctx.lightsGroup, name, WorldPoint(ctx, l.x, l.y),
+                                                   color, l.radius, l.intensity, l.flicker);
+            ctx.lights++;
+        }
+    }
+
+    // Гравець освітлюється 2D-світлом (у темних кутках його видно лише з ліхтарем) + слабке світло навколо
+    private static void SetupPlayerVisual()
+    {
+        GameObject player = FindPlayer();
+        if (player == null) return;
+
+        SpriteRenderer sr = player.GetComponent<SpriteRenderer>();
+        Material lit = AssetDatabase.LoadAssetAtPath<Material>(SpriteLitMaterialPath);
+        if (sr != null && lit != null)
+        {
+            Undo.RecordObject(sr, "Vesper: player material");
+            sr.sharedMaterial = lit;
+            EditorUtility.SetDirty(sr);
+        }
+
+        if (player.transform.Find(PlayerAuraName) == null)
+        {
+            VesperAtmosphereTools.CreatePointLight(player.transform, PlayerAuraName, player.transform.position,
+                                                   PlayerAuraColor, PlayerAuraRadius, PlayerAuraIntensity, false);
+        }
+    }
+
+    // Поза картою — чорнота, а не синій фон Unity
+    private static void SetupCameraBackground()
+    {
+        Camera cam = Camera.main != null ? Camera.main : Object.FindFirstObjectByType<Camera>();
+        if (cam == null) return;
+        Undo.RecordObject(cam, "Vesper: camera background");
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = Color.black;
+        EditorUtility.SetDirty(cam);
+    }
+
+    // Предмети, що стоять на підлозі, сортуються за висотою (Y): нижчий об'єкт малюється попереду.
+    // Це налаштування 2D Renderer (Transparency Sort Mode = Custom Axis, вісь 0, 1, 0).
+    private static void EnableYSorting()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:Renderer2DData"))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            Object asset = AssetDatabase.LoadMainAssetAtPath(path);
+            if (asset == null) continue;
+            SerializedObject so = new SerializedObject(asset);
+            SerializedProperty mode = so.FindProperty("m_TransparencySortMode");
+            SerializedProperty axis = so.FindProperty("m_TransparencySortAxis");
+            if (mode == null || axis == null) continue;
+            mode.intValue = (int)TransparencySortMode.CustomAxis;
+            axis.vector3Value = new Vector3(0f, 1f, 0f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(asset);
+        }
+        AssetDatabase.SaveAssets();
     }
 
     // Усі клітинки із символом у порядку читання
@@ -782,7 +786,7 @@ public static class VesperLevelBuilder
         return list;
     }
 
-    // --- Крок 7: гравець і камери ---
+    // --- Крок 6: гравець і камери ---
     private static void PlacePlayer(BuildContext ctx, Transform root)
     {
         List<Vector2Int> starts = FindChars(ctx, 'P');
@@ -837,7 +841,7 @@ public static class VesperLevelBuilder
         t.position = new Vector3(p.x, p.y, t.position.z);
     }
 
-    // --- Кроки 8-9: вороги ---
+    // --- Крок 7: вороги ---
     private static void BuildEnemies(BuildContext ctx)
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(EnemyPrefabPath);
@@ -891,6 +895,16 @@ public static class VesperLevelBuilder
             ai.startFacing = route.Count > 1
                 ? ((Vector2)(route[1] - route[0])).normalized
                 : Vector2.down;
+
+            // Напрямок погляду з карти (для тих, хто стоїть на місці). У карті y — вниз, у світі — вгору
+            if (ctx.data.facings != null)
+            {
+                foreach (FacingData f in ctx.data.facings)
+                {
+                    if (f.enemy == digit.ToString() && (f.x != 0f || f.y != 0f))
+                        ai.startFacing = new Vector2(f.x, -f.y).normalized;
+                }
+            }
             EditorUtility.SetDirty(ai);
             ctx.enemies++;
         }
@@ -932,6 +946,13 @@ public static class VesperLevelBuilder
         go.transform.SetParent(ctx.enemiesGroup, true);
         go.transform.position = new Vector3(pos.x, pos.y, go.transform.position.z);
         go.name = name;
+
+        // Ворог сортується разом з гравцем і предметами (за висотою), а конус зору лежить на підлозі
+        foreach (SpriteRenderer sr in go.GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            bool cone = sr.GetComponent<FieldOfView>() != null;
+            sr.sortingOrder = cone ? VisionConeSortingOrder : ctx.playerSortingOrder;
+        }
         return go;
     }
 
@@ -961,7 +982,7 @@ public static class VesperLevelBuilder
         return result;
     }
 
-    // --- Крок 10: прості об'єкти ---
+    // --- Крок 8: прості об'єкти ---
     // Корінь у клітинці з тригером і дочірній "Visual" зі спрайтом
     private static GameObject MakeSimple(string name, Transform parent, Vector3 pos, Vector2 triggerSize,
                                          bool withVisual, Color color, Vector2 visualScale, Sprite sprite = null)
@@ -980,7 +1001,7 @@ public static class VesperLevelBuilder
     }
 
     // Спрайт об'єкта. Є згенерований спрайт (Assets/Art/Generated/Sprites) — ставимо його
-    // у справжньому розмірі; немає — кольоровий прямокутник, як раніше
+    // у справжньому розмірі; немає — кольоровий прямокутник
     private static SpriteRenderer MakeVisual(Transform parent, Color color, Vector2 scale, Sprite sprite = null)
     {
         GameObject visual = new GameObject("Visual");
@@ -1001,22 +1022,31 @@ public static class VesperLevelBuilder
         return sr;
     }
 
+    // Записи культистів — журнал, оголошення й листівки — плакат, вирізки з газет — аркуш
     private static Sprite NoteSprite(string id)
     {
         string file = "note";
         if (!string.IsNullOrEmpty(id))
         {
-            if (id.StartsWith("wanted") || id == "flyer" || id == "newspaper") file = "poster";
-            else if (id.StartsWith("journal") || id == "diary" || id == "rite") file = "journal";
+            if (id.StartsWith("wanted") || id == "flyer") file = "poster";
+            else if (id.StartsWith("journal") || id == "rite" || id == "cult_rules") file = "journal";
         }
         return VesperContentTools.LoadSprite(file);
     }
 
+    private static string IdAt(IdCell[] list, int col, int row)
+    {
+        if (list == null) return "";
+        foreach (IdCell c in list)
+            if (c.x == col && c.y == row) return c.id;
+        return "";
+    }
+
     private static void BuildSimpleObjects(BuildContext ctx)
     {
-        GameObject hidingPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HidingPrefabPath);
-
-        int leverN = 0, batteryN = 0, noteN = 0, thoughtN = 0, hideN = 0, candleN = 0, windowN = 0;
+        int leverN = 0, batteryN = 0, noteN = 0, thoughtN = 0, hideN = 0;
+        Sprite hidingSprite = VesperContentTools.LoadProp(ctx.data.hidingSprite);
+        Vector2 pickupZone = new Vector2(PickupZoneSize, PickupZoneSize);
 
         for (int row = 0; row < ctx.H; row++)
         {
@@ -1031,7 +1061,7 @@ public static class VesperLevelBuilder
                     {
                         leverN++;
                         GameObject go = MakeSimple("Lever_" + leverN, ctx.interactablesGroup, pos,
-                            new Vector2(1.6f, 1.6f), true, new Color(0.8f, 0.6f, 0.2f, 1f), new Vector2(0.4f, 0.7f),
+                            pickupZone, true, new Color(0.8f, 0.6f, 0.2f, 1f), new Vector2(0.4f, 0.7f),
                             VesperContentTools.LoadSprite("lever_off"));
                         LeverSwitch lever = go.AddComponent<LeverSwitch>();
                         lever.spriteRenderer = go.GetComponentInChildren<SpriteRenderer>();
@@ -1048,11 +1078,12 @@ public static class VesperLevelBuilder
                     case 'K':
                     {
                         GameObject go = MakeSimple("Key_hall", ctx.interactablesGroup, pos,
-                            new Vector2(1.4f, 1.4f), true, new Color(1f, 0.85f, 0.2f, 1f), new Vector2(0.35f, 0.2f),
+                            pickupZone, true, new Color(1f, 0.85f, 0.2f, 1f), new Vector2(0.35f, 0.2f),
                             VesperContentTools.LoadSprite("key"));
                         KeyPickup key = go.AddComponent<KeyPickup>();
                         key.keyID = "hall_key";
-                        key.pickupMessage = "Знайдено: ключ від сходів униз";
+                        key.displayName = "Ключ від великої зали";
+                        key.pickupMessage = "Знайдено: ключ від великої зали";
                         key.saveGameOnUse = true;
                         key.promptText = "Підібрати ключ";
                         key.saveID = ctx.sceneName + "/key";
@@ -1063,7 +1094,7 @@ public static class VesperLevelBuilder
                     {
                         batteryN++;
                         GameObject go = MakeSimple("Battery_" + batteryN, ctx.interactablesGroup, pos,
-                            new Vector2(1.4f, 1.4f), true, new Color(0.4f, 0.9f, 0.5f, 1f), new Vector2(0.25f, 0.35f),
+                            pickupZone, true, new Color(0.4f, 0.9f, 0.5f, 1f), new Vector2(0.25f, 0.35f),
                             VesperContentTools.LoadSprite("battery"));
                         BatteryPickup bat = go.AddComponent<BatteryPickup>();
                         bat.chargeAmount = 50f;
@@ -1075,10 +1106,10 @@ public static class VesperLevelBuilder
                     }
                     case 'N':
                     {
-                        string id = noteN < ctx.spec.noteIds.Length ? ctx.spec.noteIds[noteN] : "";
+                        string id = IdAt(ctx.data.notes, col, row);
                         noteN++;
-                        GameObject go = MakeSimple("Note_" + (string.IsNullOrEmpty(id) ? noteN.ToString() : id),
-                            ctx.notesGroup, pos, new Vector2(1.4f, 1.4f), true,
+                        string label = string.IsNullOrEmpty(id) ? noteN.ToString() : id;
+                        GameObject go = MakeSimple("Note_" + label, ctx.notesGroup, pos, pickupZone, true,
                             new Color(0.95f, 0.95f, 0.85f, 1f), new Vector2(0.35f, 0.45f), NoteSprite(id));
                         NotePickup note = go.AddComponent<NotePickup>();
                         StoryNote data;
@@ -1089,19 +1120,21 @@ public static class VesperLevelBuilder
                         }
                         else
                         {
-                            Debug.LogWarning("Vesper: для записки №" + noteN + " не знайдено текст (id: '" + id + "').");
+                            Debug.LogWarning("Vesper: для записки в клітинці (" + col + ", " + row +
+                                             ") не знайдено текст (id: '" + id + "').");
                             note.noteTitle = "Записка";
                             note.noteText = "...";
                         }
+                        note.noteID = id;
                         note.promptText = "Прочитати";
-                        note.saveID = ctx.sceneName + "/note_" + (string.IsNullOrEmpty(id) ? noteN.ToString() : id);
+                        note.saveID = ctx.sceneName + "/note_" + label;
                         EditorUtility.SetDirty(note);
                         ctx.notes++;
                         break;
                     }
                     case 'T':
                     {
-                        string id = thoughtN < ctx.spec.thoughtIds.Length ? ctx.spec.thoughtIds[thoughtN] : "";
+                        string id = IdAt(ctx.data.thoughts, col, row);
                         thoughtN++;
                         string label = string.IsNullOrEmpty(id) ? thoughtN.ToString() : id;
                         GameObject go = new GameObject("Thought_" + label);
@@ -1123,7 +1156,8 @@ public static class VesperLevelBuilder
                         }
                         else
                         {
-                            Debug.LogWarning("Vesper: для думки №" + thoughtN + " не знайдено текст (id: '" + id + "').");
+                            Debug.LogWarning("Vesper: для думки в клітинці (" + col + ", " + row +
+                                             ") не знайдено текст (id: '" + id + "').");
                         }
                         th.onlyOnce = true;
                         th.saveID = ctx.sceneName + "/thought_" + label;
@@ -1134,36 +1168,39 @@ public static class VesperLevelBuilder
                     case 'H':
                     {
                         hideN++;
-                        if (hidingPrefab == null) break;
-                        GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(hidingPrefab);
-                        Undo.RegisterCreatedObjectUndo(go, "Vesper: HidingSpot");
-                        go.transform.SetParent(ctx.hidingGroup, true);
-                        go.transform.position = new Vector3(pos.x, pos.y, go.transform.position.z);
-                        go.name = "HidingSpot_" + hideN;
+                        BuildHidingSpot(ctx, hidingSprite, col, row, hideN);
                         ctx.hidings++;
-                        break;
-                    }
-                    case '*':
-                    {
-                        candleN++;
-                        var candleLight = VesperAtmosphereTools.CreatePointLight(ctx.lightsGroup, "Candle_" + candleN, pos,
-                            CandleColor, CandleRadius, CandleIntensity, true);
-                        Sprite candleSprite = VesperContentTools.LoadSprite("candle");
-                        if (candleSprite != null && candleLight != null)
-                            MakeVisual(candleLight.transform, Color.white, Vector2.one, candleSprite);
-                        ctx.candles++;
-                        break;
-                    }
-                    case '^':
-                    {
-                        windowN++;
-                        VesperAtmosphereTools.CreatePointLight(ctx.lightsGroup, "WindowLight_" + windowN, pos,
-                            WindowColor, WindowRadius, WindowIntensity, false);
-                        ctx.windows++;
                         break;
                     }
                 }
             }
+        }
+    }
+
+    // Схованка: предмет (відчинена труна, ящики, зламана лавка), крізь який можна пройти, і зона E
+    private static void BuildHidingSpot(BuildContext ctx, Sprite sprite, int col, int row, int number)
+    {
+        Vector3 pos = WorldOf(ctx, col, row);
+        GameObject go = new GameObject("HidingSpot_" + number);
+        Undo.RegisterCreatedObjectUndo(go, "Vesper: HidingSpot");
+        go.transform.SetParent(ctx.hidingGroup, false);
+        go.transform.position = pos;
+
+        BoxCollider2D box = go.AddComponent<BoxCollider2D>();
+        box.isTrigger = true;
+        box.size = new Vector2(HidingSpotSize, HidingSpotSize);
+        go.AddComponent<HidingSpot>();
+
+        if (sprite != null)
+        {
+            // Низ предмета — на нижньому краї клітинки
+            SpriteRenderer sr = PlaceSprite(ctx, go.transform, "Visual", sprite, col + 0.5f, row + 1f, false);
+            sr.sortingOrder = ctx.playerSortingOrder;
+            sr.spriteSortPoint = SpriteSortPoint.Pivot;
+        }
+        else
+        {
+            MakeVisual(go.transform, new Color(0.3f, 0.22f, 0.15f, 1f), new Vector2(1.2f, 1.2f));
         }
     }
 
@@ -1192,25 +1229,21 @@ public static class VesperLevelBuilder
         return sum / run.z;
     }
 
-    // --- Крок 11: двері ---
+    // --- Крок 8: двері ---
     private static void BuildDoors(BuildContext ctx)
     {
-        int obstacles = LayerMask.NameToLayer("Obstacles");
-        if (obstacles < 0)
-        {
-            Debug.LogWarning("Vesper: шар 'Obstacles' не знайдено — використовую Default.");
-            obstacles = 0;
-        }
+        int obstacles = ObstaclesLayer();
 
         int doorN = 0;
         foreach (Vector3Int run in FindRuns(ctx, 'D'))
         {
             doorN++;
+            Vector3 center = RunCenter(ctx, run);
             GameObject door = new GameObject("Door");
             Undo.RegisterCreatedObjectUndo(door, "Vesper: Door");
             door.layer = 0;
             door.transform.SetParent(ctx.interactablesGroup, false);
-            door.transform.position = RunCenter(ctx, run);
+            door.transform.position = center;
 
             BoxCollider2D trigger = door.AddComponent<BoxCollider2D>();
             trigger.isTrigger = true;
@@ -1221,32 +1254,51 @@ public static class VesperLevelBuilder
             blocker.transform.SetParent(door.transform, false);
             BoxCollider2D solid = blocker.AddComponent<BoxCollider2D>();
             solid.isTrigger = false;
-            SpriteRenderer sr = blocker.AddComponent<SpriteRenderer>();
-            sr.sortingOrder = VisualSortingOrder;
+            solid.size = new Vector2(run.z, 1f);
 
-            Sprite doorSprite = VesperContentTools.LoadSprite("door");
-            if (doorSprite != null)
+            // Вигляд дверей — найближчий предмет "*_closed" з карти (ґрати або дерев'яні двері).
+            // Після відкриття він НЕ зникає, а міняється на "*_open": прохід видно.
+            SpriteRenderer sr = NearestRenderer(ctx.doorRenderers, center);
+            Sprite openSprite = null;
+            if (sr != null)
             {
-                // Згенерована текстура дверей повторюється на всю ширину проходу
-                solid.size = new Vector2(run.z, 1f);
-                sr.sprite = doorSprite;
-                sr.drawMode = SpriteDrawMode.Tiled;
-                sr.size = new Vector2(run.z, 1f);
+                ctx.doorRenderers.Remove(sr);
+                openSprite = VesperContentTools.LoadProp(sr.sprite.name.Replace("_closed", "_open"));
             }
             else
             {
-                blocker.transform.localScale = new Vector3(run.z, 1f, 1f);
-                solid.size = new Vector2(1f, 1f);
-                sr.sprite = UiSprite();
-                sr.color = new Color(0.45f, 0.3f, 0.2f, 1f);
+                // У карті немає дверей-предмета — проста дерев'яна смуга на весь прохід
+                sr = blocker.AddComponent<SpriteRenderer>();
+                sr.sortingOrder = VisualSortingOrder;
+                Sprite doorSprite = VesperContentTools.LoadSprite("door");
+                if (doorSprite != null)
+                {
+                    sr.sprite = doorSprite;
+                    sr.drawMode = SpriteDrawMode.Tiled;
+                    sr.size = new Vector2(run.z, 1f);
+                }
+                else
+                {
+                    sr.sprite = UiSprite();
+                    sr.color = new Color(0.45f, 0.3f, 0.2f, 1f);
+                    sr.drawMode = SpriteDrawMode.Sliced;
+                    sr.size = new Vector2(run.z, 1f);
+                }
             }
+
+            // Світло в прорізі, яке вмикається, коли двері відчинено
+            Light2D doorLight = VesperAtmosphereTools.CreatePointLight(door.transform, "OpenDoorLight",
+                center + new Vector3(0f, 1.5f, 0f), DoorLightColor, DoorLightRadius, DoorLightIntensity, true);
 
             LockedDoor ld = door.AddComponent<LockedDoor>();
             ld.blockingCollider = solid;
             ld.spriteRenderer = sr;
-            ld.openSprite = null;
+            ld.openSprite = openSprite;
+            ld.showWhenOpen = doorLight != null ? new[] { doorLight.gameObject } : new GameObject[0];
+            if (doorLight != null) doorLight.gameObject.SetActive(false);
             ld.saveID = doorN == 1 ? ctx.sceneName + "/door" : ctx.sceneName + "/door_" + doorN;
             ld.promptText = "Відчинити двері";
+            if (!string.IsNullOrEmpty(ctx.spec.doorOpenedMessage)) ld.openedMessage = ctx.spec.doorOpenedMessage;
 
             switch (ctx.spec.doorRule)
             {
@@ -1254,10 +1306,12 @@ public static class VesperLevelBuilder
                     ld.requiredSwitches = ctx.leverList.ToArray();
                     ld.requiredKeyID = "";
                     ld.openAutomatically = true;
+                    if (!string.IsNullOrEmpty(ctx.spec.doorLockedMessage)) ld.needSwitchesMessage = ctx.spec.doorLockedMessage;
                     break;
                 case DoorRule.Key:
                     ld.requiredKeyID = "hall_key";
                     ld.requiredSwitches = new LeverSwitch[0];
+                    if (!string.IsNullOrEmpty(ctx.spec.doorLockedMessage)) ld.needKeyMessage = ctx.spec.doorLockedMessage;
                     break;
                 default:
                     ld.requiredKeyID = "";
@@ -1269,7 +1323,20 @@ public static class VesperLevelBuilder
         }
     }
 
-    // --- Крок 12: виходи ---
+    private static SpriteRenderer NearestRenderer(List<SpriteRenderer> list, Vector3 point)
+    {
+        SpriteRenderer best = null;
+        float bestDist = 4f;   // не далі 4 клітинок від проходу
+        foreach (SpriteRenderer sr in list)
+        {
+            if (sr == null || sr.sprite == null) continue;
+            float d = Vector2.Distance(sr.bounds.center, point);
+            if (d < bestDist) { best = sr; bestDist = d; }
+        }
+        return best;
+    }
+
+    // --- Крок 8: виходи ---
     private static void BuildExits(BuildContext ctx)
     {
         foreach (Vector3Int run in FindRuns(ctx, 'X'))
@@ -1292,14 +1359,11 @@ public static class VesperLevelBuilder
         }
     }
 
-    // --- Крок 13: вівтар ---
-    private static void BuildAltar(BuildContext ctx, Transform root)
+    // --- Крок 8: вівтар ---
+    private static void BuildAltar(BuildContext ctx)
     {
         List<Vector2Int> altars = FindChars(ctx, 'A');
         if (altars.Count == 0) return;
-
-        int obstacles = LayerMask.NameToLayer("Obstacles");
-        if (obstacles < 0) obstacles = 0;
 
         Vector3 pos = WorldOf(ctx, altars[0].x, altars[0].y);
         GameObject go = new GameObject("Altar");
@@ -1319,12 +1383,15 @@ public static class VesperLevelBuilder
         et.promptText = "Покласти свій тягар на вівтар";
         EditorUtility.SetDirty(et);
 
+        // Великий вівтар уже стоїть на карті як предмет (зі своєю колізією)
+        if (ctx.hasAltarProp) return;
+
         MakeVisual(go.transform, new Color(0.55f, 0.08f, 0.08f, 1f), new Vector2(2f, 0.8f),
                    VesperContentTools.LoadSprite("altar"));
 
         // Камінь вівтаря, щоб гравець не проходив крізь нього
         GameObject stone = new GameObject("AltarStone");
-        stone.layer = obstacles;
+        stone.layer = ObstaclesLayer();
         stone.transform.SetParent(go.transform, false);
         BoxCollider2D solid = stone.AddComponent<BoxCollider2D>();
         solid.isTrigger = false;

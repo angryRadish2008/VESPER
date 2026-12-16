@@ -48,12 +48,15 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
-    // Кнопка "Продовжити" активна, тільки якщо є файл збереження
+    // Кнопка "Продовжити" видно, тільки якщо є файл збереження
+    // (без збереження вона прихована, щоб у меню не було сірої неактивної кнопки)
     public void RefreshContinueButton()
     {
         if (continueButton != null)
         {
-            continueButton.interactable = SaveSystem.SaveFileExists();
+            bool hasSave = SaveSystem.SaveFileExists();
+            continueButton.interactable = hasSave;
+            continueButton.gameObject.SetActive(hasSave);
         }
     }
 

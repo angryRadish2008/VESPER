@@ -4,6 +4,8 @@ using UnityEngine;
 // вікно з текстом (NoteUI), гра на цей час зупиняється.
 public class NotePickup : Interactable
 {
+    [Tooltip("ID запису для інвентаря (наприклад, journal_1 зі StoryTexts). Порожньо — береться Save ID")]
+    public string noteID;
     public string noteTitle = "Записка";
     [TextArea(4, 12)]
     public string noteText;
@@ -27,6 +29,7 @@ public class NotePickup : Interactable
         }
 
         NoteUI.Show(noteTitle, noteText, noteImage);
+        PlayerNotes.Add(string.IsNullOrEmpty(noteID) ? SaveID : noteID, noteTitle, noteText); // для інвентаря
         MarkUsed();
 
         if (disappearAfterReading)
