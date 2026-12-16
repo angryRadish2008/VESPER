@@ -131,14 +131,28 @@ public static class VesperUIBuilder
     private const float InventoryNoteTitleHeight = 80f;
     private const float InventoryScrollSensitivity = 30f;
     private static readonly Color InventoryListBackColor = new Color(0f, 0f, 0f, 0.45f);
-    // Кнопки, у які не влазив текст: "Пропустити" і кнопки екрана смерті
-    private static readonly Vector2 SkipButtonSize = new Vector2(360f, 84f);
-    private static readonly Vector2 SkipButtonOffset = new Vector2(-48f, 40f);
-    private const float SkipButtonFontMax = 40f;
-    private static readonly Vector2 GameOverButtonSize = new Vector2(480f, 96f);
-    private const float GameOverButtonOffsetX = 270f;
-    private const float GameOverButtonY = -120f;
-    private const float GameOverButtonFontMax = 44f;
+    // Кнопка "Пропустити" у заставках — невелика, у правому нижньому куті
+    private static readonly Vector2 SkipButtonSize = new Vector2(220f, 50f);
+    private static readonly Vector2 SkipButtonOffset = new Vector2(-40f, 32f);
+    private const float SkipButtonFontMax = 24f;
+    private const float SkipButtonFontMin = 14f;
+    private const float SkipButtonTextPadding = 10f;
+    // Підказка "Натисніть будь-де" вгорі заставки
+    private const string TxtContinueHint = "Натисніть будь-де, щоб продовжити";
+    private static readonly Vector2 ContinueHintSize = new Vector2(1400f, 60f);
+    private const float ContinueHintOffsetTop = 50f;
+    private const float ContinueHintFontSize = 30f;
+    private static readonly Color ContinueHintColor = new Color(0.85f, 0.8f, 0.72f, 1f);
+    // Екран смерті: кнопки під розмір напису, приглушені кольори, напівпрозорий фон
+    private static readonly Vector2 GameOverButtonSize = new Vector2(300f, 56f);
+    private const float GameOverButtonOffsetX = 180f;
+    private const float GameOverButtonY = -110f;
+    private const float GameOverButtonFontMax = 34f;
+    private const float GameOverButtonTextPaddingY = 4f;
+    private static readonly Color GameOverBackColor = new Color(0.06f, 0f, 0.01f, 0.55f);
+    private static readonly Color GameOverTitleColor = new Color(0.45f, 0.04f, 0.06f, 1f);
+    private static readonly Color GameOverButtonColor = new Color(0.2f, 0.02f, 0.03f, 0.95f);
+    private static readonly Color GameOverButtonTextColor = new Color(0.74f, 0.66f, 0.58f, 1f);
     private static readonly Vector2 GameOverTitleSize = new Vector2(1400f, 160f);
     private const float GameOverTitleY = 80f;
     private const float GameOverTitleFontMax = 110f;
@@ -606,6 +620,9 @@ public static class VesperUIBuilder
             }
         }
 
+        // Кнопки стовпчиком: коли "Продовжити" схована, решта зсуваються без дірки
+        ArrangeMenuButtons(controller.mainButtonsPanel);
+
         // Фон
         EnsureBackground(canvas);
 
@@ -715,6 +732,29 @@ public static class VesperUIBuilder
             pso.FindProperty("audioSource").objectReferenceValue = src;
             pso.ApplyModifiedProperties();
             Debug.Log("Додано AudioSource до " + p.name + ".");
+        }
+
+        // Підказка вгорі: "Натисніть будь-де, щоб продовжити" (мерехтить, поки гравець не натисне)
+        if (p.continueHint == null && panel != null)
+        {
+            GameObject hintGo = new GameObject("ContinueHint", typeof(RectTransform), typeof(TextMeshProUGUI));
+            Undo.RegisterCreatedObjectUndo(hintGo, "Vesper UI: підказка заставки");
+            hintGo.transform.SetParent(panel.transform, false);
+            hintGo.layer = UILayer;
+            TextMeshProUGUI hint = hintGo.GetComponent<TextMeshProUGUI>();
+            hint.text = TxtContinueHint;
+            hint.fontSize = ContinueHintFontSize;
+            hint.alignment = TextAlignmentOptions.Center;
+            hint.color = ContinueHintColor;
+            hint.raycastTarget = false;
+            if (font != null) hint.font = font;
+            PlaceTopCenter(hint.rectTransform, ContinueHintSize, -ContinueHintOffsetTop);
+            hintGo.transform.SetAsLastSibling();   // поверх затемнення
+            pso.Update();
+            pso.FindProperty("continueHint").objectReferenceValue = hint;
+            pso.FindProperty("continueHintText").stringValue = TxtContinueHint;
+            pso.ApplyModifiedProperties();
+            Debug.Log("Створено підказку \"" + TxtContinueHint + "\" у панелі " + panel.name + ".");
         }
     }
 
@@ -874,14 +914,18 @@ public static class VesperUIBuilder
                 if (method == "Respawn")
                 {
                     SetButtonLabel(b, TxtRespawn, font);
-                    FitButton(b, GameOverButtonSize, new Vector2(-GameOverButtonOffsetX, GameOverButtonY), GameOverButtonFontMax);
+                    FitButton(b, GameOverButtonSize, new Vector2(-GameOverButtonOffsetX, GameOverButtonY), GameOverButtonFontMax,
+                              ButtonFontSizeMin, ButtonTextPadding, GameOverButtonTextPaddingY);
+                    TintButton(b, GameOverButtonColor, GameOverButtonTextColor);
                     texts++;
                     break;
                 }
                 if (method == "GoToMainMenu")
                 {
                     SetButtonLabel(b, TxtMainMenu, font);
-                    FitButton(b, GameOverButtonSize, new Vector2(GameOverButtonOffsetX, GameOverButtonY), GameOverButtonFontMax);
+                    FitButton(b, GameOverButtonSize, new Vector2(GameOverButtonOffsetX, GameOverButtonY), GameOverButtonFontMax,
+                              ButtonFontSizeMin, ButtonTextPadding, GameOverButtonTextPaddingY);
+                    TintButton(b, GameOverButtonColor, GameOverButtonTextColor);
                     texts++;
                     break;
                 }
@@ -900,6 +944,15 @@ public static class VesperUIBuilder
         }
         foreach (GameObject panel in panels)
         {
+            // Фон екрана смерті — темний і напівпрозорий (видно, де загинув)
+            Image back = panel.GetComponent<Image>();
+            if (back != null)
+            {
+                Undo.RecordObject(back, "Vesper UI: фон Game Over");
+                back.color = GameOverBackColor;
+                EditorUtility.SetDirty(back);
+            }
+
             foreach (TMP_Text text in panel.GetComponentsInChildren<TMP_Text>(true))
             {
                 if (text.GetComponentInParent<Button>() != null) continue;
@@ -919,6 +972,7 @@ public static class VesperUIBuilder
                     text.fontSizeMin = ButtonFontSizeMin;
                     text.fontSizeMax = GameOverTitleFontMax;
                     text.alignment = TextAlignmentOptions.Center;
+                    text.color = GameOverTitleColor;
                     EditorUtility.SetDirty(text);
                     EditorUtility.SetDirty(text.rectTransform);
                     texts++;
@@ -1224,12 +1278,91 @@ public static class VesperUIBuilder
         rect.anchorMin = rect.anchorMax = new Vector2(1f, 0f);
         rect.pivot = new Vector2(1f, 0f);
         EditorUtility.SetDirty(rect);
-        FitButton(button, SkipButtonSize, SkipButtonOffset, SkipButtonFontMax);
+        FitButton(button, SkipButtonSize, SkipButtonOffset, SkipButtonFontMax,
+                  SkipButtonFontMin, SkipButtonTextPadding, ButtonTextPaddingY);
+    }
+
+    private static void TintButton(Button button, Color background, Color label)
+    {
+        Image image = button.GetComponent<Image>();
+        if (image != null)
+        {
+            Undo.RecordObject(image, "Vesper UI: колір кнопки");
+            image.color = background;
+            EditorUtility.SetDirty(image);
+        }
+        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
+        if (text != null)
+        {
+            Undo.RecordObject(text, "Vesper UI: колір напису");
+            text.color = label;
+            EditorUtility.SetDirty(text);
+        }
+    }
+
+    // Кнопки головного меню — стовпчиком у Vertical Layout Group (порядок — як стояли в сцені, зверху вниз).
+    // Схована кнопка ("Продовжити" без збереження) не займає місця: інші зсуваються.
+    private static void ArrangeMenuButtons(GameObject panel)
+    {
+        if (panel == null || panel.GetComponent<VerticalLayoutGroup>() != null) return;
+
+        List<RectTransform> items = new List<RectTransform>();
+        foreach (Transform child in panel.transform)
+            if (child.GetComponent<Button>() != null) items.Add((RectTransform)child);
+        if (items.Count == 0) return;
+        items.Sort((a, b) => b.anchoredPosition.y.CompareTo(a.anchoredPosition.y));
+
+        float spacing = 10f;
+        if (items.Count > 1)
+        {
+            RectTransform a = items[0], b = items[1];
+            float gap = (a.anchoredPosition.y - a.sizeDelta.y * a.pivot.y)
+                      - (b.anchoredPosition.y + b.sizeDelta.y * (1f - b.pivot.y));
+            if (gap > 0f) spacing = gap;
+        }
+        RectTransform first = items[0];
+        float top = first.anchoredPosition.y + first.sizeDelta.y * (1f - first.pivot.y);
+        float width = 0f, height = spacing * (items.Count - 1);
+        foreach (RectTransform r in items)
+        {
+            width = Mathf.Max(width, r.sizeDelta.x);
+            height += r.sizeDelta.y;
+        }
+
+        RectTransform panelRect = (RectTransform)panel.transform;
+        Undo.RecordObject(panelRect, "Vesper UI: кнопки меню");
+        Vector2 center = panelRect.anchoredPosition;
+        panelRect.pivot = new Vector2(0.5f, 1f);
+        panelRect.anchoredPosition = new Vector2(center.x, center.y + top);
+        panelRect.sizeDelta = new Vector2(width, height);
+        EditorUtility.SetDirty(panelRect);
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            Undo.SetTransformParent(items[i], items[i].parent, "Vesper UI: порядок кнопок");
+            items[i].SetSiblingIndex(i);
+        }
+
+        VerticalLayoutGroup vlg = Undo.AddComponent<VerticalLayoutGroup>(panel);
+        vlg.spacing = spacing;
+        vlg.childAlignment = TextAnchor.UpperCenter;
+        vlg.childControlWidth = false;
+        vlg.childControlHeight = false;
+        vlg.childForceExpandWidth = false;
+        vlg.childForceExpandHeight = false;
+        EditorUtility.SetDirty(vlg);
+        Debug.Log("Кнопки меню вишикувано стовпчиком (Vertical Layout Group, відступ " + spacing + ").");
     }
 
     // Задає кнопці розмір і місце, а напису — автопідбір розміру шрифту (Auto Size),
     // щоб український текст ніколи не вилазив за межі кнопки
     private static void FitButton(Button button, Vector2 size, Vector2 position, float fontSizeMax)
+    {
+        FitButton(button, size, position, fontSizeMax, ButtonFontSizeMin, ButtonTextPadding, ButtonTextPaddingY);
+    }
+
+    private static void FitButton(Button button, Vector2 size, Vector2 position, float fontSizeMax,
+                                  float fontSizeMin, float paddingX, float paddingY)
     {
         RectTransform rect = (RectTransform)button.transform;
         Undo.RecordObject(rect, "Vesper UI: розмір кнопки");
@@ -1243,10 +1376,10 @@ public static class VesperUIBuilder
         Undo.RecordObject(text.rectTransform, "Vesper UI: напис кнопки");
         text.rectTransform.anchorMin = Vector2.zero;
         text.rectTransform.anchorMax = Vector2.one;
-        text.rectTransform.offsetMin = new Vector2(ButtonTextPadding, ButtonTextPaddingY);
-        text.rectTransform.offsetMax = new Vector2(-ButtonTextPadding, -ButtonTextPaddingY);
+        text.rectTransform.offsetMin = new Vector2(paddingX, paddingY);
+        text.rectTransform.offsetMax = new Vector2(-paddingX, -paddingY);
         text.enableAutoSizing = true;
-        text.fontSizeMin = ButtonFontSizeMin;
+        text.fontSizeMin = Mathf.Min(fontSizeMin, fontSizeMax);
         text.fontSizeMax = fontSizeMax;
         text.alignment = TextAlignmentOptions.Center;
         EditorUtility.SetDirty(text);

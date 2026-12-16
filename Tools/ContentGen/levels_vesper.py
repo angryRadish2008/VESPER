@@ -176,10 +176,11 @@ def act2(Level):
     L.prop("brazier", 79.5, 25.6)
 
     # ---- corridor dressing: columns, banners, windows, candles ----
+    # columns are "overhead": Kain walks under them (drawn above him, no collider)
     for x in (6.5, 14.5, 21.5, 31.5, 39.5, 52.5, 59.5, 68.5):
-        L.prop("rf_column", x, 21)
+        L.prop("rf_column", x, 21, layer="overhead")
     for x in (6.5, 15.5, 22.5, 33.5, 41.5, 53.5, 62.5, 74.5):
-        L.prop("rf_column", x, 27)
+        L.prop("rf_column", x, 27, layer="overhead")
     for x in (4, 18, 35, 49, 56, 71.5):
         L.prop("rf_window", x, 20)
         L.light(x, 22, 4.5, 0.45, (0.55, 0.65, 1.0), kind="window")

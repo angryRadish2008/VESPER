@@ -556,11 +556,9 @@
    "x": 6.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -568,11 +566,9 @@
    "x": 14.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -580,11 +576,9 @@
    "x": 21.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -592,11 +586,9 @@
    "x": 31.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -604,11 +596,9 @@
    "x": 39.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -616,11 +606,9 @@
    "x": 52.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -628,11 +616,9 @@
    "x": 59.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -640,11 +626,9 @@
    "x": 68.5,
    "y": 21.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -652,11 +636,9 @@
    "x": 6.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -664,11 +646,9 @@
    "x": 15.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -676,11 +656,9 @@
    "x": 22.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -688,11 +666,9 @@
    "x": 33.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -700,11 +676,9 @@
    "x": 41.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -712,11 +686,9 @@
    "x": 53.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -724,11 +696,9 @@
    "x": 62.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_column",
@@ -736,11 +706,9 @@
    "x": 74.5,
    "y": 27.0,
    "flip": false,
-   "layer": "object",
+   "layer": "overhead",
    "width": 1.0,
-   "height": 5.0,
-   "solidWidth": 0.9,
-   "solidHeight": 0.7
+   "height": 5.0
   },
   {
    "sprite": "rf_window",

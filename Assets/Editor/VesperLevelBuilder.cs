@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
@@ -75,6 +76,7 @@ public static class VesperLevelBuilder
     private const int FloorPropSortingOrder = -80;  // плями, кола, книжки на підлозі
     private const int VisionConeSortingOrder = -70; // конус зору ворога лежить на підлозі
     private const int VisualSortingOrder = 5;       // важелі, записки, ключі — завжди видно
+    private const int OverheadSortingOrder = 60;    // колони "над головою": Каїн проходить під ними
     private const int FrontSortingOrder = 100;      // верх стін над усім
 
     private const string GeneratedRootName = "Generated_Level";
@@ -650,6 +652,11 @@ public static class VesperLevelBuilder
             {
                 case "wall": sr.sortingOrder = WallPropSortingOrder; break;
                 case "floor": sr.sortingOrder = FloorPropSortingOrder; break;
+                case "overhead":
+                    // Над персонажами, без колізії; коли Каїн під ним — стає напівпрозорим
+                    sr.sortingOrder = OverheadSortingOrder;
+                    sr.gameObject.AddComponent<OverheadFade>();
+                    break;
                 default:
                     // Стоїть на підлозі: гравець заходить за предмет, коли він вище (північніше)
                     sr.sortingOrder = ctx.playerSortingOrder;
@@ -947,13 +954,23 @@ public static class VesperLevelBuilder
         go.transform.position = new Vector3(pos.x, pos.y, go.transform.position.z);
         go.name = name;
 
-        // Ворог сортується разом з гравцем і предметами (за висотою), а конус зору лежить на підлозі
+        ApplyEnemySorting(go, ctx.playerSortingOrder);
+        return go;
+    }
+
+    // Ворог сортується разом з гравцем і предметами (за висотою), а конус зору лежить на підлозі.
+    // Частини SPUM-персонажа (тіло, руки, зброя) мають власний порядок усередині Sorting Group —
+    // його не чіпаємо, міняємо лише порядок самої групи.
+    private static void ApplyEnemySorting(GameObject go, int order)
+    {
+        SortingGroup[] groups = go.GetComponentsInChildren<SortingGroup>(true);
+        foreach (SortingGroup g in groups) g.sortingOrder = order;
+
         foreach (SpriteRenderer sr in go.GetComponentsInChildren<SpriteRenderer>(true))
         {
-            bool cone = sr.GetComponent<FieldOfView>() != null;
-            sr.sortingOrder = cone ? VisionConeSortingOrder : ctx.playerSortingOrder;
+            if (sr.GetComponent<FieldOfView>() != null) sr.sortingOrder = VisionConeSortingOrder;
+            else if (groups.Length == 0 || sr.gameObject == go) sr.sortingOrder = order;
         }
-        return go;
     }
 
     // Сортуємо точки за кутом навколо центру — з кутів виходить замкнений маршрут
