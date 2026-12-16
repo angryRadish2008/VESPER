@@ -23,6 +23,7 @@ public static class VesperUIBuilder
     private const string ControlsPrefabPath = PrefabFolder + "/ControlsPanel.prefab";
     private const string PausePrefabPath = PrefabFolder + "/PauseMenu.prefab";
     private const string InteractionPrefabPath = PrefabFolder + "/InteractionUI.prefab";
+    private const string BossUIPrefabPath = PrefabFolder + "/BossUI.prefab";
     private const string FontPath = "Assets/Nytrock/Global Nytrock Font/TMP/GNF.asset";
     private const int UILayer = 5;
 
@@ -43,7 +44,9 @@ public static class VesperUIBuilder
         "F — ліхтар (батарейка сідає — шукай нові)\n" +
         "I — інвентар (ключі, прочитані записи)\n" +
         "F5 — швидке збереження\n" +
-        "P або Esc — пауза / назад";
+        "P або Esc — пауза / назад\n" +
+        "У бою з Наставником: E — удар, Shift або Пробіл — ривок\n" +
+        "1 / 2 — вибір відповіді в розмові";
     private const string TxtPauseTitle = "Пауза";
     private const string TxtResume = "Продовжити";
     private const string TxtInventory = "Інвентар";
@@ -165,6 +168,32 @@ public static class VesperUIBuilder
     private const float ToggleMarkInset = 11f;
     private static readonly Color ToggleMarkColor = new Color(0.95f, 0.86f, 0.74f, 1f);  // світла кістка
     private static readonly Color ToggleInnerColor = new Color(0.12f, 0.02f, 0.03f, 1f); // темно-бордовий
+    // Розмова з Наставником і бій (BossUI)
+    private const int BossUISortingOrder = 10;     // нижче за екран смерті, паузу й записки
+    private static readonly Vector2 DialogueSize = new Vector2(1500f, 280f);
+    private const float DialogueOffsetY = 40f;
+    private static readonly Color DialogueBackColor = new Color(0.05f, 0.01f, 0.02f, 0.9f);
+    private const float DialogueSpeakerFontSize = 34f;
+    private const float DialogueBodyFontSize = 30f;
+    private const float DialogueHintFontSize = 22f;
+    private const float DialogueInset = 40f;
+    private static readonly Color DialogueHintColor = new Color(0.65f, 0.6f, 0.55f, 1f);
+    private static readonly Color DialogueBodyColor = new Color(0.92f, 0.88f, 0.82f, 1f);
+    private static readonly Vector2 ChoiceButtonSize = new Vector2(560f, 58f);
+    private const float ChoiceButtonOffsetX = 300f;
+    private const float ChoiceButtonY = 22f;
+    private static readonly Color ChoiceButtonColor = new Color(0.25f, 0.03f, 0.05f, 0.95f);
+    private static readonly Color ChoiceButtonTextColor = new Color(0.9f, 0.84f, 0.76f, 1f);
+    private static readonly Vector2 BossBarSize = new Vector2(900f, 26f);
+    private const float BossBarY = -90f;
+    private const float BossNameY = -30f;
+    private static readonly Color BossBarBackColor = new Color(0.08f, 0.03f, 0.03f, 0.85f);
+    private static readonly Color BossBarFillColor = new Color(0.6f, 0.06f, 0.08f, 1f);
+    private static readonly Color BossNameColor = new Color(0.85f, 0.75f, 0.7f, 1f);
+    private const int HeartCount = 5;
+    private static readonly Vector2 HeartSize = new Vector2(54f, 48f);
+    private const float HeartSpacing = 62f;
+    private static readonly Vector2 HeartsOffset = new Vector2(40f, 40f);
 
     // ==================================================================
     // Пункт меню 1: створення префабів
@@ -182,10 +211,11 @@ public static class VesperUIBuilder
         AssetDatabase.Refresh();
         BuildPausePrefab(font);
         BuildInteractionPrefab(font);
+        BuildBossUIPrefab(font);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("Префаби меню створено в папці " + PrefabFolder + ": SettingsPanel, ControlsPanel, PauseMenu, InteractionUI.");
+        Debug.Log("Префаби меню створено в папці " + PrefabFolder + ": SettingsPanel, ControlsPanel, PauseMenu, InteractionUI, BossUI.");
     }
 
     private static void BuildSettingsPrefab(TMP_FontAsset font)
@@ -512,6 +542,169 @@ public static class VesperUIBuilder
 
         SetLayerRecursive(root, UILayer);
         SavePrefab(root, InteractionPrefabPath);
+    }
+
+    // Розмова з Наставником (DialogueUI) і бій (BossFightHUD) — для акту III
+    private static void BuildBossUIPrefab(TMP_FontAsset font)
+    {
+        GameObject root = new GameObject("BossUI", typeof(RectTransform));
+        Canvas canvas = root.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = BossUISortingOrder;
+        ConfigureScaler(root.AddComponent<CanvasScaler>());
+        root.AddComponent<GraphicRaycaster>();
+        DialogueUI dialogue = root.AddComponent<DialogueUI>();
+        BossFightHUD hud = root.AddComponent<BossFightHUD>();
+
+        // --- Вікно діалогу внизу ---
+        GameObject panel = new GameObject("DialoguePanel", typeof(RectTransform), typeof(Image));
+        panel.transform.SetParent(root.transform, false);
+        AnchorBottomCenter((RectTransform)panel.transform, DialogueSize, DialogueOffsetY);
+        panel.GetComponent<Image>().color = DialogueBackColor;
+
+        TextMeshProUGUI speaker = CreateLabel("Speaker", panel.transform, "", DialogueSpeakerFontSize,
+            TextAlignmentOptions.TopLeft, font, 0f, 0f);
+        Object.DestroyImmediate(speaker.GetComponent<LayoutElement>());
+        RectTransform speakerRect = speaker.rectTransform;
+        speakerRect.anchorMin = speakerRect.anchorMax = speakerRect.pivot = new Vector2(0f, 1f);
+        speakerRect.sizeDelta = new Vector2(DialogueSize.x - DialogueInset * 2f, 50f);
+        speakerRect.anchoredPosition = new Vector2(DialogueInset, -20f);
+
+        TextMeshProUGUI body = CreateLabel("Body", panel.transform, "", DialogueBodyFontSize,
+            TextAlignmentOptions.TopLeft, font, 0f, 0f);
+        Object.DestroyImmediate(body.GetComponent<LayoutElement>());
+        Stretch(body.rectTransform);
+        body.rectTransform.offsetMin = new Vector2(DialogueInset, 70f);
+        body.rectTransform.offsetMax = new Vector2(-DialogueInset, -75f);
+        body.color = DialogueBodyColor;
+        body.enableAutoSizing = true;
+        body.fontSizeMin = ButtonFontSizeMin;
+        body.fontSizeMax = DialogueBodyFontSize;
+
+        TextMeshProUGUI hint = CreateLabel("ContinueHint", panel.transform, "", DialogueHintFontSize,
+            TextAlignmentOptions.Right, font, 0f, 0f);
+        Object.DestroyImmediate(hint.GetComponent<LayoutElement>());
+        RectTransform hintRect = hint.rectTransform;
+        hintRect.anchorMin = hintRect.anchorMax = hintRect.pivot = new Vector2(1f, 0f);
+        hintRect.sizeDelta = new Vector2(420f, 40f);
+        hintRect.anchoredPosition = new Vector2(-30f, 16f);
+        hint.color = DialogueHintColor;
+
+        Button[] choices = new Button[2];
+        for (int i = 0; i < 2; i++)
+        {
+            Button b = CreateButton("Choice_" + (i + 1), panel.transform, "", font);
+            float x = i == 0 ? -ChoiceButtonOffsetX : ChoiceButtonOffsetX;
+            RectTransform br = (RectTransform)b.transform;
+            br.anchorMin = br.anchorMax = br.pivot = new Vector2(0.5f, 0f);
+            FitButton(b, ChoiceButtonSize, new Vector2(x, ChoiceButtonY), DialogueBodyFontSize,
+                      ButtonFontSizeMin, ButtonTextPadding, ButtonTextPaddingY);
+            br.anchorMin = br.anchorMax = br.pivot = new Vector2(0.5f, 0f);
+            br.anchoredPosition = new Vector2(x, ChoiceButtonY);
+            TintButton(b, ChoiceButtonColor, ChoiceButtonTextColor);
+            b.gameObject.SetActive(false);
+            choices[i] = b;
+        }
+
+        dialogue.panel = panel;
+        dialogue.speakerText = speaker;
+        dialogue.bodyText = body;
+        dialogue.continueHint = hint;
+        dialogue.choiceButtons = choices;
+        panel.SetActive(false);
+
+        // --- Бій: смуга здоров'я Наставника вгорі, сердечка Каїна внизу ліворуч ---
+        GameObject hudRoot = new GameObject("BossHUD", typeof(RectTransform));
+        hudRoot.transform.SetParent(root.transform, false);
+        Stretch((RectTransform)hudRoot.transform);
+
+        TextMeshProUGUI bossName = CreateLabel("BossName", hudRoot.transform, StoryTexts.LeaderName, DialogueSpeakerFontSize,
+            TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(bossName.GetComponent<LayoutElement>());
+        PlaceTopCenter(bossName.rectTransform, new Vector2(BossBarSize.x, 50f), BossNameY);
+        bossName.color = BossNameColor;
+
+        GameObject barBack = new GameObject("HealthBar", typeof(RectTransform), typeof(Image));
+        barBack.transform.SetParent(hudRoot.transform, false);
+        PlaceTopCenter((RectTransform)barBack.transform, BossBarSize, BossBarY);
+        Image backImage = barBack.GetComponent<Image>();
+        backImage.color = BossBarBackColor;
+        backImage.raycastTarget = false;
+
+        GameObject fill = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+        fill.transform.SetParent(barBack.transform, false);
+        StretchWithInset((RectTransform)fill.transform, 3f);
+        Image fillImage = fill.GetComponent<Image>();
+        fillImage.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        fillImage.type = Image.Type.Filled;
+        fillImage.fillMethod = Image.FillMethod.Horizontal;
+        fillImage.fillOrigin = 0;   // заповнюється зліва
+        fillImage.fillAmount = 1f;
+        fillImage.color = BossBarFillColor;
+        fillImage.raycastTarget = false;
+
+        Sprite heartSprite = VesperContentTools.LoadSprite("fx_heart");
+        Image[] hearts = new Image[HeartCount];
+        for (int i = 0; i < HeartCount; i++)
+        {
+            GameObject heart = new GameObject("Heart_" + (i + 1), typeof(RectTransform), typeof(Image));
+            heart.transform.SetParent(hudRoot.transform, false);
+            RectTransform hr = (RectTransform)heart.transform;
+            hr.anchorMin = hr.anchorMax = hr.pivot = Vector2.zero;
+            hr.sizeDelta = HeartSize;
+            hr.anchoredPosition = HeartsOffset + new Vector2(HeartSpacing * i, 0f);
+            Image img = heart.GetComponent<Image>();
+            img.sprite = heartSprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            hearts[i] = img;
+        }
+
+        hud.root = hudRoot;
+        hud.bossNameText = bossName;
+        hud.bossHealthFill = fillImage;
+        hud.hearts = hearts;
+        hudRoot.SetActive(false);
+
+        SetLayerRecursive(root, UILayer);
+        SavePrefab(root, BossUIPrefabPath);
+    }
+
+    // Розмова і бій з Наставником: інтерфейс, здоров'я Каїна, посилання в BossEncounter
+    private static void SetupBossEncounterUI(GameObject player, List<string> done)
+    {
+        List<BossEncounter> encounters = FindInScene<BossEncounter>();
+        if (encounters.Count == 0) return;
+
+        if (player.GetComponent<PlayerHealth>() == null)
+        {
+            Undo.AddComponent<PlayerHealth>(player);
+            done.Add("PlayerHealth");
+        }
+
+        List<DialogueUI> dialogues = FindInScene<DialogueUI>();
+        DialogueUI dialogue = dialogues.Count > 0 ? dialogues[0] : null;
+        if (dialogue == null)
+        {
+            EnsurePrefabsExist();
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BossUIPrefabPath);
+            if (prefab != null)
+            {
+                GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                Undo.RegisterCreatedObjectUndo(instance, "Vesper UI: BossUI");
+                dialogue = instance.GetComponent<DialogueUI>();
+                done.Add("BossUI");
+            }
+        }
+        BossFightHUD hud = dialogue != null ? dialogue.GetComponent<BossFightHUD>() : null;
+
+        foreach (BossEncounter encounter in encounters)
+        {
+            SerializedObject so = new SerializedObject(encounter);
+            if (dialogue != null) so.FindProperty("dialogue").objectReferenceValue = dialogue;
+            if (hud != null) so.FindProperty("hud").objectReferenceValue = hud;
+            so.ApplyModifiedProperties();
+        }
     }
 
     // Прямокутник, прив'язаний до низу по центру
@@ -898,6 +1091,9 @@ public static class VesperUIBuilder
                 done.Add("InteractionUI");
             }
         }
+        // 5в. Фінал (акт III): розмова і бій з Наставником
+        SetupBossEncounterUI(player, done);
+
         if (FindInScene<EventSystem>().Count == 0)
         {
             Debug.LogWarning("У сцені немає EventSystem — кнопки не реагуватимуть. Додайте його: Hierarchy → UI → Event System.");
@@ -1066,6 +1262,11 @@ public static class VesperUIBuilder
         {
             CreateMenuPrefabs();
             return;
+        }
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(BossUIPrefabPath) == null)
+        {
+            BuildBossUIPrefab(LoadFont());
+            AssetDatabase.SaveAssets();
         }
 
         // Старий префаб InteractionUI (без думок Каїна і заряду ліхтаря) — перебудовуємо

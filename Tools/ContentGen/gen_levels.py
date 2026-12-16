@@ -16,7 +16,7 @@ Logic symbols (same as the old ASCII maps):
   P player start      1-9 cultists       a-i their patrol points     C cult leader
   L lever             K key              N note                      T thought zone
   H hiding spot       B battery          D locked door cells         X exit to next scene
-  A altar (ending)
+  A altar (ending)     S ceremonial cultist (act III: stands still, faces the aisle, cannot be killed)
 """
 import json
 import math
@@ -125,6 +125,7 @@ class Level:
         self.hiding_sprite = "crates_wide"   # what a hiding spot (H) looks like in this act
         self.facings = {}                     # cultist digit -> (dx, dy) when he has no patrol route
         self.ids = {}                         # (x, y) of a note / thought -> its text id
+        self.arena = None                     # boss fight area (x0, y0, x1, y1) in cells, act III
 
     # --- terrain ---
     def carve(self, x0, y0, x1, y1, floor=None):
@@ -595,7 +596,7 @@ def compose_preview(level, back, front, props, lit):
     # gameplay markers
     marks = {"P": (80, 220, 255), "L": (255, 200, 40), "K": (255, 230, 60), "N": (235, 235, 210), "T": (180, 120, 255),
              "H": (60, 200, 120), "B": (90, 255, 140), "D": (255, 120, 40), "X": (255, 60, 220), "A": (255, 40, 40),
-             "C": (255, 0, 0)}
+             "C": (255, 0, 0), "S": (200, 120, 255)}
     pil = Image.fromarray(img, "RGBA")
     d = ImageDraw.Draw(pil)
     for y in range(level.h):
@@ -678,6 +679,9 @@ def write_level(level, number):
         "props": props,
         "lights": level.lights,
     }
+    if level.arena:
+        x0, y0, x1, y1 = level.arena
+        data["arena"] = {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
     with open(os.path.join(OUT_DIR, "act%d.json" % number), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     flat = compose_preview(level, back, front, props, lit=False)

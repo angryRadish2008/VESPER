@@ -28,6 +28,14 @@ public class PlayerStealthCombat : MonoBehaviour
     [Tooltip("Писати в Console, чому не вдалося вбити (зручно для перевірки)")]
     public bool logReasons = true;
 
+    [Header("Бій з Наставником")]
+    [Tooltip("Скільки секунд гравець стоїть на місці після удару по Наставнику")]
+    public float bossPunchDuration = 0.25f;
+    [Tooltip("Пауза між ударами по Наставнику")]
+    public float bossPunchCooldown = 0.35f;
+
+    private float bossPunchReadyTime;
+
     // Іде удар (гравець зайнятий)
     public bool IsBusy { get; private set; }
 
@@ -61,8 +69,60 @@ public class PlayerStealthCombat : MonoBehaviour
 
         if (Input.GetKeyDown(takedownKey))
         {
+            // У бою з Наставником E — це удар по ньому
+            if (TryHitBoss()) return;
             TryStealthTakedown();
         }
+    }
+
+    // Удар по Наставнику під час бою (CultLeaderBoss)
+    public bool TryHitBoss()
+    {
+        CultLeaderBoss boss = CultLeaderBoss.Active;
+        if (boss == null || IsBusy || Time.time < bossPunchReadyTime) return false;
+        if (playerDeath != null && playerDeath.IsDead) return false;
+        if (controller != null && controller.IsControlLocked) return false;
+        if (!boss.CanBeHitFrom(transform.position)) return false;
+
+        StartCoroutine(BossPunchRoutine(boss));
+        return true;
+    }
+
+    private IEnumerator BossPunchRoutine(CultLeaderBoss boss)
+    {
+        IsBusy = true;
+        bossPunchReadyTime = Time.time + bossPunchCooldown;
+
+        Vector2 toBoss = boss.transform.position - transform.position;
+        if (controller != null)
+        {
+            controller.SetControlLocked(true);
+            controller.FaceDirection(SnapToFourDirections(toBoss));
+        }
+        AnimatorParams.SetTrigger(animator, punchTrigger);
+        AudioManager.Play(GameSound.PlayerPunch);
+
+        yield return new WaitForSeconds(Mathf.Min(punchHitDelay, bossPunchDuration));
+        // Наставник міг відскочити, поки Каїн замахувався
+        if (boss != null && boss.CanBeHitFrom(transform.position, 0.4f)) boss.TakeHit(transform.position);
+
+        float rest = bossPunchDuration - punchHitDelay;
+        if (rest > 0f) yield return new WaitForSeconds(rest);
+
+        bool playerDead = playerDeath != null && playerDeath.IsDead;
+        if (controller != null && !playerDead && CultLeaderBoss.Active == boss)
+        {
+            controller.SetControlLocked(false);
+        }
+        IsBusy = false;
+    }
+
+    // Добити переможеного Наставника (вибір у розмові). Керування лишається заблокованим
+    public void PerformExecution(EnemyAi enemy)
+    {
+        if (enemy == null || enemy.IsDead) return;
+        StopAllCoroutines();
+        StartCoroutine(TakedownRoutine(enemy, true));
     }
 
     public void UpdateNoiseRadius()
@@ -93,7 +153,7 @@ public class PlayerStealthCombat : MonoBehaviour
         EnemyAi target = FindTakedownTarget(logReasons);
         if (target == null) return false;
 
-        StartCoroutine(TakedownRoutine(target));
+        StartCoroutine(TakedownRoutine(target, false));
         return true;
     }
 
@@ -119,7 +179,8 @@ public class PlayerStealthCombat : MonoBehaviour
 
             if (!enemy.CanBeTakenDown(myPosition))
             {
-                reason = enemy.currentState == EnemyAi.AIState.Patrolling
+                if (!enemy.canBeTakenDown || enemy.ceremonial) reason = "цього ворога не можна вбити";
+                else reason = enemy.currentState == EnemyAi.AIState.Patrolling
                     ? "треба підійти зі спини"
                     : "ворог уже підняв тривогу";
                 continue;
@@ -142,7 +203,7 @@ public class PlayerStealthCombat : MonoBehaviour
         return bestTarget;
     }
 
-    private IEnumerator TakedownRoutine(EnemyAi enemy)
+    private IEnumerator TakedownRoutine(EnemyAi enemy, bool keepLocked)
     {
         IsBusy = true;
 
@@ -162,7 +223,7 @@ public class PlayerStealthCombat : MonoBehaviour
         yield return new WaitForSeconds(punchDuration);
 
         bool playerDead = playerDeath != null && playerDeath.IsDead;
-        if (controller != null && !playerDead)
+        if (controller != null && !playerDead && !keepLocked)
         {
             controller.SetControlLocked(false);
         }

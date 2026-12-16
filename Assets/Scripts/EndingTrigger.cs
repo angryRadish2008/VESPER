@@ -97,8 +97,20 @@ public class EndingTrigger : MonoBehaviour
         StartEnding();
     }
 
-    // Можна викликати з інших скриптів або подій (UnityEvent)
+    // Можна викликати з інших скриптів або подій (UnityEvent).
+    // Кінцівку вибере SlideshowEndingController за відсотком убивств.
     public void StartEnding()
+    {
+        StartEndingInternal(-1);
+    }
+
+    // Кінцівку вже обрано (розмова з Наставником у BossEncounter)
+    public void StartEnding(EndingType ending)
+    {
+        StartEndingInternal((int)ending);
+    }
+
+    private void StartEndingInternal(int forcedEnding)
     {
         if (isEnding) return;
 
@@ -119,10 +131,15 @@ public class EndingTrigger : MonoBehaviour
             progress.sceneName = endingSceneName;
             progress.hasPlayerPosition = false;
         }
+        else if (forcedEnding >= 0)
+        {
+            progress = new GameSaveData { sceneName = endingSceneName };
+        }
         else
         {
             Debug.LogWarning("EndingTrigger: у сцені немає SaveManager — кінцівка візьме прогрес із файлу збереження.");
         }
+        if (progress != null) progress.forcedEnding = forcedEnding;
 
         Debug.Log("Фінал: перехід у сцену " + endingSceneName);
         ScreenFader.LoadScene(endingSceneName, progress);

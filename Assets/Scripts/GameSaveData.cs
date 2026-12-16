@@ -33,4 +33,8 @@ public class GameSaveData
 
     // Заряд батарейки ліхтаря (0–100). -1 — ще не зберігався (ліхтар почне з повним зарядом)
     public float flashlightCharge = -1f;
+
+    // Кінцівку вже обрано у фіналі (розмова з Наставником): номер EndingType.
+    // -1 — кінцівку рахує SlideshowEndingController за відсотком убивств.
+    public int forcedEnding = -1;
 }

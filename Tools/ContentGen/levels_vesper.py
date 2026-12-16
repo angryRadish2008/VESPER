@@ -335,17 +335,24 @@ def act3(Level):
     L.prop("blood_stain", 20, 20.5)
     L.put("A", 22, 14)
     L.put("C", 22, 16)
-    L.thought(22, 21, "act3_altar")
-    L.thought(23, 24, "leader")
+    # the boss fight happens on the dais and in front of it (cells x0, y0, x1, y1)
+    L.arena = (14.5, 13.8, 30.5, 22.8)
 
     # ---- columns between the nave and the aisles ----
     for y in (16, 22, 28, 34, 40):
         L.prop("rf_pillar", 12.5, y)
         L.prop("rf_pillar", 33.5, y)
-    # ---- pews on both sides of the carpet ----
+    # ---- pews, moved away from the carpet: the brothers stand along it ----
     for y in (24, 26.2, 28.4, 30.6, 32.8, 35, 37.2, 39.4):
-        for x in (16, 19, 26.5, 29.5):
+        for x in (15, 18, 28, 31):
             L.prop("pew", x, y)
+    # ---- the ceremony: brothers in two rows along the carpet, facing the aisle ----
+    for y in (25, 28, 31, 34, 37, 40):
+        L.put("S", 20, y)
+        L.put("S", 25, y)
+    # candles in the brothers' hands: a warm path of light up the carpet to the altar
+    for y in (26, 32, 38):
+        L.light(23, y, 4.0, 0.45, (1.0, 0.55, 0.35), flicker=True)
     # ---- side aisles: statues, candles, braziers ----
     for y in (14, 26, 38):
         L.prop("statue_hooded", 4.6, y)
@@ -357,23 +364,12 @@ def act3(Level):
     L.prop("bones", 37.5, 18.5)
     L.prop("blood_stain", 7.5, 41)
 
-    # ---- cultists ----
-    L.put("1", 7, 12)
-    L.put("a", 7, 42)
-    L.put("2", 38, 42)
-    L.put("b", 38, 12)
-    L.put("3", 15, 20)
-    L.put("c", 30, 20)
-    L.put("4", 30, 42)
-    L.put("d", 15, 42)
-
-    # ---- notes, hiding spots, batteries ----
+    # ---- notes, a battery, Kain's thoughts on the way to the altar ----
     L.note(6, 17, "rite")
     L.note(39, 15, "leader_letter")
-    L.put("H", 5, 30)
-    L.put("H", 40, 22)
     L.put("B", 9, 24)
     L.put("B", 36, 36)
+    L.thought(22, 34, "act3_altar")
 
     # ---- vestibule (entrance) ----
     L.put("P", 22, 56)
