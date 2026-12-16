@@ -28,3 +28,6 @@
 *.app
 /.vs/
 *.slnx
+
+# Python
+__pycache__/

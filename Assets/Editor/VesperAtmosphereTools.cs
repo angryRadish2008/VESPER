@@ -361,7 +361,7 @@ public static class VesperAtmosphereTools
     // ==================================================================
     // Допоміжні методи
     // ==================================================================
-    private static Light2D FindGlobalLight()
+    public static Light2D FindGlobalLight()
     {
         foreach (Light2D light in FindInScene<Light2D>())
         {

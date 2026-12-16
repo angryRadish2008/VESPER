@@ -11,18 +11,22 @@ using UnityEngine.UI;
 // Спрацьовує саме, коли Unity імпортує файли з цих папок:
 //   Assets/Art/Generated/Sprites        — піксельні спрайти (16 пікселів = 1 клітинка)
 //   Assets/Art/Generated/Illustrations  — ілюстрації для меню й заставок
+//   Assets/Art/Generated/Props          — предмети рівнів (точка опори — низ по центру)
+//   Assets/Art/Generated/Levels         — підлога і стіни рівнів (actN_back / actN_front)
 //   Assets/Audio/Generated              — музика (Music/music_*), фон (Ambient/amb_*), звуки (SFX)
 // Свої файли кладіть в інші папки — їх цей скрипт не чіпає.
 // ======================================================================
 public class VesperContentImporter : AssetPostprocessor
 {
     // Змініть число, якщо поміняли налаштування нижче, — Unity переімпортує файли
-    public override uint GetVersion() { return 2; }
+    public override uint GetVersion() { return 3; }
 
     private void OnPreprocessTexture()
     {
         string path = assetPath.Replace('\\', '/');
-        bool sprite = path.StartsWith(VesperContentTools.SpritesFolder + "/");
+        bool prop = path.StartsWith(VesperContentTools.PropsFolder + "/");
+        bool level = path.StartsWith(VesperContentTools.LevelsFolder + "/");
+        bool sprite = prop || level || path.StartsWith(VesperContentTools.SpritesFolder + "/");
         bool illustration = path.StartsWith(VesperContentTools.IllustrationsFolder + "/");
         if (!sprite && !illustration) return;
 
@@ -35,11 +39,13 @@ public class VesperContentImporter : AssetPostprocessor
         importer.mipmapEnabled = false;
         importer.alphaIsTransparency = true;
         importer.wrapMode = TextureWrapMode.Clamp;
+        if (level) importer.maxTextureSize = 4096;           // карти рівнів великі — без зменшення
 
         TextureImporterSettings settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
         settings.spriteMeshType = SpriteMeshType.FullRect;   // потрібно для режиму Tiled (двері)
-        settings.spriteAlignment = (int)SpriteAlignment.Center;
+        // Предмет стоїть на підлозі: точка опори внизу, тоді гравець правильно заходить за нього
+        settings.spriteAlignment = (int)(prop ? SpriteAlignment.BottomCenter : SpriteAlignment.Center);
         importer.SetTextureSettings(settings);
     }
 
@@ -90,6 +96,8 @@ public static class VesperContentTools
 {
     public const string SpritesFolder = "Assets/Art/Generated/Sprites";
     public const string IllustrationsFolder = "Assets/Art/Generated/Illustrations";
+    public const string PropsFolder = "Assets/Art/Generated/Props";
+    public const string LevelsFolder = "Assets/Art/Generated/Levels";
     public const string AudioFolder = "Assets/Audio/Generated";
 
     private const string MainMenuScenePath = "Assets/Scenes/MainMenu.unity";
@@ -97,7 +105,7 @@ public static class VesperContentTools
     private const string Act1ScenePath = "Assets/Scenes/Church_Level1.unity";
 
     // Затемнення ілюстрації в меню, щоб кнопки добре читалися (1 = без затемнення)
-    private const float MenuBackgroundBrightness = 0.85f;
+    private const float MenuBackgroundBrightness = 1f;
 
     // Музика і фоновий звук для кожної сцени: назва сцени → (музика, фон)
     private static readonly Dictionary<string, string[]> SceneAudio = new Dictionary<string, string[]>
@@ -115,6 +123,12 @@ public static class VesperContentTools
     public static Sprite LoadSprite(string name)
     {
         return AssetDatabase.LoadAssetAtPath<Sprite>(SpritesFolder + "/" + name + ".png");
+    }
+
+    public static Sprite LoadProp(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
+        return AssetDatabase.LoadAssetAtPath<Sprite>(PropsFolder + "/" + name + ".png");
     }
 
     public static Sprite LoadIllustration(string name)
@@ -193,7 +207,7 @@ public static class VesperContentTools
     [MenuItem("Vesper/Content/Reimport generated files")]
     public static void ReimportGenerated()
     {
-        foreach (string folder in new[] { SpritesFolder, IllustrationsFolder, AudioFolder })
+        foreach (string folder in new[] { SpritesFolder, PropsFolder, LevelsFolder, IllustrationsFolder, AudioFolder })
         {
             if (AssetDatabase.IsValidFolder(folder))
                 AssetDatabase.ImportAsset(folder, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);

@@ -17,6 +17,7 @@ public static class VesperPlayerAnimatorSetup
     private const string DeathRight = "Assets/Character/Main/Death/Character_side_death1-Sheet6.png";
     private const string DeathLeft = "Assets/Character/Main/Death/Character_side-left_death1-Sheet6.png";
 
+    private const float PlayerPixelsPerUnit = 16f;   // як у спрайтів ходьби (Run, Idle)
     private const float PunchFps = 12f;
     private const float DeathFps = 10f;
 
@@ -146,6 +147,7 @@ public static class VesperPlayerAnimatorSetup
     // Створює кліп зі спрайт-листа (без зациклення)
     private static AnimationClip MakeClip(string sheetPath, string clipName, float fps)
     {
+        EnsurePixelArtImport(sheetPath);
         Sprite[] frames = VesperAnimationTools.LoadSpritesSorted(sheetPath);
         if (frames.Length == 0)
         {
@@ -153,6 +155,25 @@ public static class VesperPlayerAnimatorSetup
             return null;
         }
         return VesperAnimationTools.CreateOrUpdateClip(frames, ClipFolder + "/" + clipName + ".anim", fps, false);
+    }
+
+    // Спрайти удару і смерті мають бути такі ж, як у ходьби: 16 пікселів на одиницю,
+    // без розмиття. Інакше Каїн під час удару і смерті стає маленьким (100 PPU замість 16).
+    // Нарізку кадрів і точку опори (pivot) вже виправлено в .meta (Tools/ContentGen/fix_player_sheets.py).
+    private static void EnsurePixelArtImport(string sheetPath)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(sheetPath) as TextureImporter;
+        if (importer == null) return;
+        if (Mathf.Approximately(importer.spritePixelsToUnits, PlayerPixelsPerUnit)
+            && importer.filterMode == FilterMode.Point
+            && importer.textureCompression == TextureImporterCompression.Uncompressed)
+        {
+            return;
+        }
+        importer.spritePixelsToUnits = PlayerPixelsPerUnit;
+        importer.filterMode = FilterMode.Point;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.SaveAndReimport();
     }
 
     // Додає параметр, якщо його ще немає

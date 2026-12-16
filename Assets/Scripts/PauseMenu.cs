@@ -3,7 +3,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Меню паузи (Esc): Продовжити, Зберегти гру, Налаштування, Головне меню, Вихід.
+// Меню паузи (P або Esc): Продовжити, Інвентар, Зберегти гру, Налаштування, Головне меню, Вихід.
+// Клавіша I відкриває інвентар одразу (гра теж стає на паузу).
 // На паузі час зупинено (Time.timeScale = 0), а керування гравцем вимкнено
 // (PlayerController, PlayerStealthCombat, HidingSpot перевіряють PauseMenu.IsPaused).
 public class PauseMenu : MonoBehaviour
@@ -15,10 +16,15 @@ public class PauseMenu : MonoBehaviour
     [Tooltip("Група з кнопками паузи (ховається, коли відкриті налаштування)")]
     public GameObject buttonsGroup;
     public SettingsPanelUI settingsPanel;
+    [Tooltip("Панель інвентаря (ключі, записи, ліхтар)")]
+    public InventoryUI inventoryPanel;
     [Tooltip("Текст для повідомлень (\"Гру збережено\")")]
     public TMP_Text statusText;
 
-    public KeyCode pauseKey = KeyCode.Escape;
+    public KeyCode pauseKey = KeyCode.P;
+    [Tooltip("Друга клавіша паузи (також \"назад\" у налаштуваннях та інвентарі)")]
+    public KeyCode secondPauseKey = KeyCode.Escape;
+    public KeyCode inventoryKey = KeyCode.I;
     public string mainMenuSceneName = "MainMenu";
 
     [Header("Тексти")]
@@ -28,6 +34,8 @@ public class PauseMenu : MonoBehaviour
 
     private PlayerDeath playerDeath;
     private Coroutine messageRoutine;
+    // Інвентар відкрили клавішею I прямо з гри — закриття поверне в гру, а не в меню паузи
+    private bool inventoryOpenedFromGame;
 
     // Статичні поля не очищаються самі (вимкнено перезавантаження домену), очищаємо вручну
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -42,6 +50,10 @@ public class PauseMenu : MonoBehaviour
         {
             settingsPanel.onClosed.AddListener(ShowButtons);
         }
+        if (inventoryPanel != null)
+        {
+            inventoryPanel.onClosed.AddListener(OnInventoryClosed);
+        }
     }
 
     private void Start()
@@ -54,20 +66,43 @@ public class PauseMenu : MonoBehaviour
 
         if (pausePanel != null) pausePanel.SetActive(false);
         if (settingsPanel != null) settingsPanel.gameObject.SetActive(false);
+        if (inventoryPanel != null) inventoryPanel.Hide();
         SetStatus("");
     }
 
     private void Update()
     {
-        if (!Input.GetKeyDown(pauseKey)) return;
+        bool pausePressed = Input.GetKeyDown(pauseKey) || Input.GetKeyDown(secondPauseKey);
+        bool inventoryPressed = Input.GetKeyDown(inventoryKey);
+        if (!pausePressed && !inventoryPressed) return;
 
         if (!IsPaused)
         {
-            if (CanPause()) Pause();
+            if (!CanPause()) return;
+            Pause();
+            if (inventoryPressed && inventoryPanel != null)
+            {
+                OnInventoryButton();
+                inventoryOpenedFromGame = true;
+            }
             return;
         }
 
-        // Esc у налаштуваннях — назад до кнопок паузи, інакше — продовжити гру
+        // Відкритий інвентар: I, P або Esc закривають його
+        if (inventoryPanel != null && inventoryPanel.IsOpen)
+        {
+            inventoryPanel.Close();
+            return;
+        }
+
+        // I в меню паузи — відкрити інвентар
+        if (inventoryPressed)
+        {
+            if (inventoryPanel != null && (settingsPanel == null || !settingsPanel.IsOpen)) OnInventoryButton();
+            return;
+        }
+
+        // P/Esc у налаштуваннях — назад до кнопок паузи, інакше — продовжити гру
         if (settingsPanel != null && settingsPanel.IsOpen)
         {
             settingsPanel.Close();
@@ -102,7 +137,9 @@ public class PauseMenu : MonoBehaviour
     {
         IsPaused = false;
         Time.timeScale = 1f;
+        inventoryOpenedFromGame = false;
         if (settingsPanel != null) settingsPanel.gameObject.SetActive(false);
+        if (inventoryPanel != null) inventoryPanel.Hide();
         if (pausePanel != null) pausePanel.SetActive(false);
     }
 
@@ -110,7 +147,31 @@ public class PauseMenu : MonoBehaviour
     {
         if (buttonsGroup != null) buttonsGroup.SetActive(true);
         if (settingsPanel != null && settingsPanel.IsOpen) settingsPanel.gameObject.SetActive(false);
+        if (inventoryPanel != null && inventoryPanel.IsOpen) inventoryPanel.Hide();
         SetStatus("");
+    }
+
+    // Кнопка "Інвентар"
+    public void OnInventoryButton()
+    {
+        if (inventoryPanel == null) return;
+        if (buttonsGroup != null) buttonsGroup.SetActive(false);
+        SetStatus("");
+        inventoryOpenedFromGame = false;
+        inventoryPanel.Open();
+    }
+
+    // Інвентар закрили ("Назад", I, P або Esc)
+    private void OnInventoryClosed()
+    {
+        if (inventoryOpenedFromGame)
+        {
+            Resume();
+        }
+        else
+        {
+            ShowButtons();
+        }
     }
 
     // Кнопка "Зберегти гру"

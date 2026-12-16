@@ -41,10 +41,13 @@ public static class VesperUIBuilder
         "Ctrl або C — красться (тихіше)\n" +
         "E — убити ворога зі спини / сховатися / взаємодіяти\n" +
         "F — ліхтар (батарейка сідає — шукай нові)\n" +
+        "I — інвентар (ключі, прочитані записи)\n" +
         "F5 — швидке збереження\n" +
-        "Esc — пауза / назад";
+        "P або Esc — пауза / назад";
     private const string TxtPauseTitle = "Пауза";
     private const string TxtResume = "Продовжити";
+    private const string TxtInventory = "Інвентар";
+    private const string TxtInventoryTitle = "Інвентар";
     private const string TxtSave = "Зберегти гру";
     private const string TxtSettings = "Налаштування";
     private const string TxtMainMenu = "Головне меню";
@@ -77,7 +80,8 @@ public static class VesperUIBuilder
     // ------------------------------------------------------------------
     private static readonly Color PanelDark = new Color(0f, 0f, 0f, 0.85f);
     private static readonly Color PauseDark = new Color(0f, 0f, 0f, 0.75f);
-    private static readonly Color ButtonColor = new Color(0.15f, 0.15f, 0.15f, 1f);
+    // Бордовий, як кнопки головного меню
+    private static readonly Color ButtonColor = new Color(0.33f, 0.02f, 0.03f, 1f);
     private static readonly Color BackgroundColor = new Color(0.05f, 0.05f, 0.07f, 1f);
     private static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
     private static readonly Vector2 ContentBoxSize = new Vector2(1100f, 700f);
@@ -115,6 +119,38 @@ public static class VesperUIBuilder
     private const float NoteTitleFontSize = 48f;
     private const float NoteBodyFontSize = 32f;
     private const float NotePictureHeight = 300f;
+    // Інвентар
+    private static readonly Vector2 InventoryListSize = new Vector2(620f, 640f);
+    private static readonly Vector2 InventoryPaperSize = new Vector2(980f, 640f);
+    private const float InventoryListX = -510f;    // список ліворуч, папір праворуч, між ними 40 px
+    private const float InventoryPaperX = 330f;
+    private const float InventoryColumnsY = -20f;
+    private const int InventoryPadding = 16;
+    private const float InventoryListSpacing = 12f;
+    private const float InventoryNoteButtonHeight = 64f;
+    private const float InventoryNoteTitleHeight = 80f;
+    private const float InventoryScrollSensitivity = 30f;
+    private static readonly Color InventoryListBackColor = new Color(0f, 0f, 0f, 0.45f);
+    // Кнопки, у які не влазив текст: "Пропустити" і кнопки екрана смерті
+    private static readonly Vector2 SkipButtonSize = new Vector2(360f, 84f);
+    private static readonly Vector2 SkipButtonOffset = new Vector2(-48f, 40f);
+    private const float SkipButtonFontMax = 40f;
+    private static readonly Vector2 GameOverButtonSize = new Vector2(480f, 96f);
+    private const float GameOverButtonOffsetX = 270f;
+    private const float GameOverButtonY = -120f;
+    private const float GameOverButtonFontMax = 44f;
+    private static readonly Vector2 GameOverTitleSize = new Vector2(1400f, 160f);
+    private const float GameOverTitleY = 80f;
+    private const float GameOverTitleFontMax = 110f;
+    private const float ButtonFontSizeMin = 18f;
+    private const float ButtonTextPadding = 16f;
+    private const float ButtonTextPaddingY = 6f;
+    // Перемикач "Повноекранний режим"
+    private const float ToggleBoxSize = 52f;
+    private const float ToggleFrameWidth = 4f;
+    private const float ToggleMarkInset = 11f;
+    private static readonly Color ToggleMarkColor = new Color(0.95f, 0.86f, 0.74f, 1f);  // світла кістка
+    private static readonly Color ToggleInnerColor = new Color(0.12f, 0.02f, 0.03f, 1f); // темно-бордовий
 
     // ==================================================================
     // Пункт меню 1: створення префабів
@@ -194,7 +230,7 @@ public static class VesperUIBuilder
         group.transform.SetParent(pausePanel.transform, false);
         RectTransform groupRect = (RectTransform)group.transform;
         groupRect.anchorMin = groupRect.anchorMax = groupRect.pivot = new Vector2(0.5f, 0.5f);
-        groupRect.sizeDelta = new Vector2(700f, 800f);
+        groupRect.sizeDelta = new Vector2(700f, 900f);
         groupRect.anchoredPosition = Vector2.zero;
         VerticalLayoutGroup vlg = group.AddComponent<VerticalLayoutGroup>();
         ConfigureVertical(vlg);
@@ -204,6 +240,8 @@ public static class VesperUIBuilder
 
         Button resume = CreateButton("Btn_Resume", group.transform, TxtResume, font);
         UnityEventTools.AddPersistentListener(resume.onClick, new UnityAction(pause.Resume));
+        Button inventory = CreateButton("Btn_Inventory", group.transform, TxtInventory, font);
+        UnityEventTools.AddPersistentListener(inventory.onClick, new UnityAction(pause.OnInventoryButton));
         Button save = CreateButton("Btn_Save", group.transform, TxtSave, font);
         UnityEventTools.AddPersistentListener(save.onClick, new UnityAction(pause.OnSaveButton));
         Button settings = CreateButton("Btn_Settings", group.transform, TxtSettings, font);
@@ -224,6 +262,9 @@ public static class VesperUIBuilder
         statusRect.anchoredPosition = new Vector2(0f, 80f);
         pause.statusText = status;
 
+        // Інвентар (вимкнений)
+        pause.inventoryPanel = BuildInventoryPanel(pausePanel.transform, font);
+
         // Вкладена панель налаштувань (вимкнена)
         GameObject settingsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SettingsPrefabPath);
         if (settingsPrefab != null)
@@ -239,6 +280,120 @@ public static class VesperUIBuilder
 
         SetLayerRecursive(root, UILayer);
         SavePrefab(root, PausePrefabPath);
+    }
+
+    // Панель інвентаря всередині меню паузи:
+    // зверху ключі й заряд ліхтаря, ліворуч список прочитаних записів (з прокруткою), праворуч — текст запису
+    private static InventoryUI BuildInventoryPanel(Transform parent, TMP_FontAsset font)
+    {
+        GameObject root = CreateFullScreenPanel("InventoryPanel", parent, PanelDark);
+        InventoryUI inventory = root.AddComponent<InventoryUI>();
+
+        TextMeshProUGUI title = CreateLabel("Title", root.transform, TxtInventoryTitle, TitleFontSize, TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(title.GetComponent<LayoutElement>());
+        PlaceTopCenter(title.rectTransform, new Vector2(1000f, 90f), -50f);
+
+        TextMeshProUGUI summary = CreateLabel("Summary", root.transform, "", LabelFontSize, TextAlignmentOptions.Center, font, 0f, 0f);
+        Object.DestroyImmediate(summary.GetComponent<LayoutElement>());
+        PlaceTopCenter(summary.rectTransform, new Vector2(1600f, 100f), -150f);
+        summary.enableAutoSizing = true;
+        summary.fontSizeMin = ButtonFontSizeMin;
+        summary.fontSizeMax = LabelFontSize;
+        inventory.summaryText = summary;
+
+        // Список записів з прокруткою (колесо миші)
+        GameObject viewport = new GameObject("NotesScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+        viewport.transform.SetParent(root.transform, false);
+        RectTransform viewRect = (RectTransform)viewport.transform;
+        viewRect.anchorMin = viewRect.anchorMax = viewRect.pivot = new Vector2(0.5f, 0.5f);
+        viewRect.sizeDelta = InventoryListSize;
+        viewRect.anchoredPosition = new Vector2(InventoryListX, InventoryColumnsY);
+        viewport.GetComponent<Image>().color = InventoryListBackColor;
+
+        GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+        content.transform.SetParent(viewport.transform, false);
+        RectTransform contentRect = (RectTransform)content.transform;
+        contentRect.anchorMin = new Vector2(0f, 1f);
+        contentRect.anchorMax = new Vector2(1f, 1f);
+        contentRect.pivot = new Vector2(0.5f, 1f);
+        contentRect.sizeDelta = Vector2.zero;
+        contentRect.anchoredPosition = Vector2.zero;
+        VerticalLayoutGroup list = content.GetComponent<VerticalLayoutGroup>();
+        list.padding = new RectOffset(InventoryPadding, InventoryPadding, InventoryPadding, InventoryPadding);
+        list.spacing = InventoryListSpacing;
+        list.childAlignment = TextAnchor.UpperCenter;
+        list.childControlWidth = true;
+        list.childControlHeight = true;
+        list.childForceExpandWidth = true;
+        list.childForceExpandHeight = false;
+        content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        ScrollRect scroll = viewport.GetComponent<ScrollRect>();
+        scroll.viewport = viewRect;
+        scroll.content = contentRect;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = InventoryScrollSensitivity;
+
+        Button template = CreateButton("NoteButtonTemplate", content.transform, "", font);
+        LayoutElement templateLayout = template.GetComponent<LayoutElement>();
+        templateLayout.preferredHeight = InventoryNoteButtonHeight;
+        TMP_Text templateText = template.GetComponentInChildren<TMP_Text>(true);
+        if (templateText != null) templateText.fontSizeMax = LabelFontSize;
+        template.gameObject.SetActive(false);
+        inventory.notesList = content.transform;
+        inventory.noteButtonTemplate = template;
+
+        // Текст вибраного запису — на "папері", як у записці
+        GameObject paper = new GameObject("NoteView", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+        paper.transform.SetParent(root.transform, false);
+        RectTransform paperRect = (RectTransform)paper.transform;
+        paperRect.anchorMin = paperRect.anchorMax = paperRect.pivot = new Vector2(0.5f, 0.5f);
+        paperRect.sizeDelta = InventoryPaperSize;
+        paperRect.anchoredPosition = new Vector2(InventoryPaperX, InventoryColumnsY);
+        paper.GetComponent<Image>().color = PaperColor;
+        VerticalLayoutGroup paperLayout = paper.GetComponent<VerticalLayoutGroup>();
+        paperLayout.padding = new RectOffset(PaperPadding, PaperPadding, PaperPadding, PaperPadding);
+        paperLayout.spacing = PaperSpacing;
+        paperLayout.childControlWidth = true;
+        paperLayout.childControlHeight = true;
+        paperLayout.childForceExpandWidth = true;
+        paperLayout.childForceExpandHeight = false;
+
+        TextMeshProUGUI noteTitle = CreateLabel("NoteTitle", paper.transform, "", NoteTitleFontSize, TextAlignmentOptions.Center, font, 0f, 0f);
+        noteTitle.color = InkColor;
+        noteTitle.GetComponent<LayoutElement>().preferredHeight = InventoryNoteTitleHeight;
+        noteTitle.enableAutoSizing = true;
+        noteTitle.fontSizeMin = ButtonFontSizeMin;
+        noteTitle.fontSizeMax = NoteTitleFontSize;
+        inventory.noteTitleText = noteTitle;
+
+        TextMeshProUGUI noteBody = CreateLabel("NoteBody", paper.transform, "", NoteBodyFontSize, TextAlignmentOptions.TopLeft, font, 0f, 0f);
+        noteBody.color = InkColor;
+        LayoutElement bodyLayout = noteBody.GetComponent<LayoutElement>();
+        bodyLayout.preferredHeight = InventoryPaperSize.y - InventoryNoteTitleHeight - 2 * PaperPadding - PaperSpacing;
+        noteBody.enableAutoSizing = true;   // довгий запис зменшиться, а не вилізе за папір
+        noteBody.fontSizeMin = ButtonFontSizeMin;
+        noteBody.fontSizeMax = NoteBodyFontSize;
+        inventory.noteBodyText = noteBody;
+
+        Button back = CreateButton("Btn_Back", root.transform, TxtBack, font);
+        RectTransform backRect = (RectTransform)back.transform;
+        backRect.anchorMin = backRect.anchorMax = backRect.pivot = new Vector2(0.5f, 0f);
+        backRect.sizeDelta = new Vector2(ButtonWidth, ButtonHeight);
+        backRect.anchoredPosition = new Vector2(0f, 50f);
+        UnityEventTools.AddPersistentListener(back.onClick, new UnityAction(inventory.Close));
+
+        root.SetActive(false);
+        return inventory;
+    }
+
+    private static void PlaceTopCenter(RectTransform rect, Vector2 size, float y)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
+        rect.sizeDelta = size;
+        rect.anchoredPosition = new Vector2(0f, y);
     }
 
     // Інтерфейс взаємодії: підказка "[E] ...", повідомлення і панель записки
@@ -476,6 +631,7 @@ public static class VesperUIBuilder
             }
             EditorUtility.SetDirty(b);
             SetButtonLabel(b, TxtSkip, font);
+            PlaceSkipButton(b);
         }
 
         EditorSceneManager.MarkSceneDirty(scene);
@@ -715,8 +871,20 @@ public static class VesperUIBuilder
             for (int i = 0; i < count; i++)
             {
                 string method = b.onClick.GetPersistentMethodName(i);
-                if (method == "Respawn") { SetButtonLabel(b, TxtRespawn, font); texts++; break; }
-                if (method == "GoToMainMenu") { SetButtonLabel(b, TxtMainMenu, font); texts++; break; }
+                if (method == "Respawn")
+                {
+                    SetButtonLabel(b, TxtRespawn, font);
+                    FitButton(b, GameOverButtonSize, new Vector2(-GameOverButtonOffsetX, GameOverButtonY), GameOverButtonFontMax);
+                    texts++;
+                    break;
+                }
+                if (method == "GoToMainMenu")
+                {
+                    SetButtonLabel(b, TxtMainMenu, font);
+                    FitButton(b, GameOverButtonSize, new Vector2(GameOverButtonOffsetX, GameOverButtonY), GameOverButtonFontMax);
+                    texts++;
+                    break;
+                }
             }
         }
 
@@ -735,12 +903,24 @@ public static class VesperUIBuilder
             foreach (TMP_Text text in panel.GetComponentsInChildren<TMP_Text>(true))
             {
                 if (text.GetComponentInParent<Button>() != null) continue;
-                if (string.Equals(text.text, TxtGameOverOld, System.StringComparison.OrdinalIgnoreCase))
+                bool isTitle = string.Equals(text.text, TxtGameOverOld, System.StringComparison.OrdinalIgnoreCase)
+                            || text.text == TxtGameOverNew;
+                if (isTitle)
                 {
                     Undo.RecordObject(text, "Vesper UI: заголовок Game Over");
                     text.text = TxtGameOverNew;
                     if (font != null) text.font = font;
+                    // Заголовок ширший і з автопідбором розміру, щоб напис не вилазив за межі
+                    Undo.RecordObject(text.rectTransform, "Vesper UI: заголовок Game Over");
+                    text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                    text.rectTransform.sizeDelta = GameOverTitleSize;
+                    text.rectTransform.anchoredPosition = new Vector2(0f, GameOverTitleY);
+                    text.enableAutoSizing = true;
+                    text.fontSizeMin = ButtonFontSizeMin;
+                    text.fontSizeMax = GameOverTitleFontMax;
+                    text.alignment = TextAlignmentOptions.Center;
                     EditorUtility.SetDirty(text);
+                    EditorUtility.SetDirty(text.rectTransform);
                     texts++;
                 }
             }
@@ -798,6 +978,7 @@ public static class VesperUIBuilder
                 UnityEventTools.AddPersistentListener(b.onClick, new UnityAction(ending.FinishEnding));
                 EditorUtility.SetDirty(b);
                 SetButtonLabel(b, TxtSkip, font);
+                PlaceSkipButton(b);
             }
         }
 
@@ -973,6 +1154,11 @@ public static class VesperUIBuilder
         TextMeshProUGUI text = CreateLabel("Text (TMP)", go.transform, label, ButtonFontSize, TextAlignmentOptions.Center, font, 0f, 0f);
         Object.DestroyImmediate(text.GetComponent<LayoutElement>());
         Stretch((RectTransform)text.transform);
+        text.rectTransform.offsetMin = new Vector2(ButtonTextPadding, ButtonTextPaddingY);
+        text.rectTransform.offsetMax = new Vector2(-ButtonTextPadding, -ButtonTextPaddingY);
+        text.enableAutoSizing = true;   // довгий напис зменшиться, а не вилізе за кнопку
+        text.fontSizeMin = ButtonFontSizeMin;
+        text.fontSizeMax = ButtonFontSize;
 
         return go.GetComponent<Button>();
     }
@@ -1030,6 +1216,53 @@ public static class VesperUIBuilder
     }
 
     // Рядок: перемикач + мітка
+    // Кнопка "Пропустити" — у правому нижньому куті, достатньо широка для напису
+    private static void PlaceSkipButton(Button button)
+    {
+        RectTransform rect = (RectTransform)button.transform;
+        Undo.RecordObject(rect, "Vesper UI: кнопка Skip");
+        rect.anchorMin = rect.anchorMax = new Vector2(1f, 0f);
+        rect.pivot = new Vector2(1f, 0f);
+        EditorUtility.SetDirty(rect);
+        FitButton(button, SkipButtonSize, SkipButtonOffset, SkipButtonFontMax);
+    }
+
+    // Задає кнопці розмір і місце, а напису — автопідбір розміру шрифту (Auto Size),
+    // щоб український текст ніколи не вилазив за межі кнопки
+    private static void FitButton(Button button, Vector2 size, Vector2 position, float fontSizeMax)
+    {
+        RectTransform rect = (RectTransform)button.transform;
+        Undo.RecordObject(rect, "Vesper UI: розмір кнопки");
+        rect.sizeDelta = size;
+        rect.anchoredPosition = position;
+        EditorUtility.SetDirty(rect);
+
+        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
+        if (text == null) return;
+        Undo.RecordObject(text, "Vesper UI: напис кнопки");
+        Undo.RecordObject(text.rectTransform, "Vesper UI: напис кнопки");
+        text.rectTransform.anchorMin = Vector2.zero;
+        text.rectTransform.anchorMax = Vector2.one;
+        text.rectTransform.offsetMin = new Vector2(ButtonTextPadding, ButtonTextPaddingY);
+        text.rectTransform.offsetMax = new Vector2(-ButtonTextPadding, -ButtonTextPaddingY);
+        text.enableAutoSizing = true;
+        text.fontSizeMin = ButtonFontSizeMin;
+        text.fontSizeMax = fontSizeMax;
+        text.alignment = TextAlignmentOptions.Center;
+        EditorUtility.SetDirty(text);
+        EditorUtility.SetDirty(text.rectTransform);
+    }
+
+    // Розтягує елемент на весь батьківський прямокутник з відступом inset з усіх боків
+    private static void StretchWithInset(RectTransform rect, float inset)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.offsetMin = new Vector2(inset, inset);
+        rect.offsetMax = new Vector2(-inset, -inset);
+    }
+
     private static Toggle CreateToggleRow(Transform parent, string label, TMP_FontAsset font)
     {
         GameObject row = CreateRow("Row_" + label, parent);
@@ -1043,18 +1276,38 @@ public static class VesperUIBuilder
         if (oldLabel != null) Object.DestroyImmediate(oldLabel.gameObject);
 
         LayoutElement le = toggleGo.AddComponent<LayoutElement>();
-        le.preferredWidth = 40f;
-        le.preferredHeight = 40f;
+        le.preferredWidth = ToggleBoxSize;
+        le.preferredHeight = ToggleBoxSize;
 
-        // Робимо квадратик галочки більшим
+        // Квадратик: світла рамка, темна середина, а "галочка" — яскравий квадрат усередині.
+        // Стандартна галочка Unity темно-сіра і на темному фоні майже не видна.
         Transform bg = toggleGo.transform.Find("Background");
         if (bg != null)
         {
             RectTransform bgRect = (RectTransform)bg;
             bgRect.anchorMin = bgRect.anchorMax = new Vector2(0.5f, 0.5f);
             bgRect.pivot = new Vector2(0.5f, 0.5f);
-            bgRect.sizeDelta = new Vector2(40f, 40f);
+            bgRect.sizeDelta = new Vector2(ToggleBoxSize, ToggleBoxSize);
             bgRect.anchoredPosition = Vector2.zero;
+            Image frame = bg.GetComponent<Image>();
+            if (frame != null) frame.color = ToggleMarkColor;
+
+            GameObject inner = new GameObject("Inner", typeof(RectTransform), typeof(Image));
+            inner.transform.SetParent(bg, false);
+            StretchWithInset((RectTransform)inner.transform, ToggleFrameWidth);
+            Image innerImage = inner.GetComponent<Image>();
+            innerImage.color = ToggleInnerColor;
+            innerImage.raycastTarget = false;
+
+            Transform check = bg.Find("Checkmark");
+            if (check != null)
+            {
+                check.SetAsLastSibling(); // поверх темної середини
+                StretchWithInset((RectTransform)check, ToggleMarkInset);
+                Image checkImage = check.GetComponent<Image>();
+                checkImage.sprite = null; // суцільний квадрат замість дрібної сірої галочки
+                checkImage.color = ToggleMarkColor;
+            }
         }
 
         CreateLabel("Label", row.transform, label, LabelFontSize, TextAlignmentOptions.Left, font, 560f, RowHeight);
