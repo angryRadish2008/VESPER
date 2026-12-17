@@ -147,7 +147,14 @@ public static class VesperSmokeTest
         if (File.Exists(Act1Scene)) { yield return LevelCase(Act1Scene, "Level2"); yield return DeathCase(Act1Scene); }
         else Fail("немає сцени " + Act1Scene);
         if (File.Exists(Act2Scene)) yield return LevelCase(Act2Scene, "Level3"); else Fail("немає сцени " + Act2Scene);
-        if (File.Exists(Act3Scene)) yield return LevelCase(Act3Scene, "Final"); else Fail("немає сцени " + Act3Scene);
+        if (File.Exists(Act3Scene))
+        {
+            // Три різні фінали: бій і вбивство, прийняти культ без бою, бій і пощадити
+            yield return BossCase(Act3Scene, StoryPathType.Madness, 0, EndingType.Punisher);
+            yield return BossCase(Act3Scene, StoryPathType.Cult, 0, EndingType.AcceptedCult);
+            yield return BossCase(Act3Scene, StoryPathType.Neutral, 1, EndingType.Asylum);
+        }
+        else Fail("немає сцени " + Act3Scene);
         yield return ExitPlay();
     }
 
@@ -290,6 +297,98 @@ public static class VesperSmokeTest
             yield break;
         }
         Info("не знайдено ворога, до якого можна підійти зі спини (пропущено)");
+    }
+
+    // Акт III: церемонія → розмова з Наставником → бій → вибір → кінцівка
+    private static IEnumerator BossCase(string scenePath, StoryPathType path, int choice, EndingType expected)
+    {
+        Section("Level3: фінал, шлях " + path + ", відповідь " + (choice + 1) + " → " + expected);
+        yield return EnterPlay(scenePath);
+        yield return 2.5f;
+
+        GameObject player = GameObject.FindGameObjectWithTag(PlayerTag);
+        if (!Check(player != null, "є гравець")) yield break;
+        BossEncounter encounter = Object.FindFirstObjectByType<BossEncounter>();
+        if (!Check(encounter != null, "є BossEncounter (розмова і бій з Наставником)")) yield break;
+        if (!Check(encounter.leader != null && encounter.boss != null, "BossEncounter знає Наставника")) yield break;
+        if (!Check(encounter.dialogue != null, "є вікно діалогу (DialogueUI)")) yield break;
+        Check(encounter.hud != null, "є смуга здоров'я (BossFightHUD)");
+        Check(encounter.endingTrigger != null, "є EndingTrigger для кінцівки");
+
+        // Церемонія: брати стоять і їх не можна вбити
+        EnemyAi brother = null;
+        int brothers = 0;
+        foreach (EnemyAi e in Object.FindObjectsByType<EnemyAi>(FindObjectsSortMode.None))
+        {
+            if (!e.ceremonial) continue;
+            brothers++;
+            if (brother == null) brother = e;
+        }
+        Check(brothers > 0, "брати стоять уздовж доріжки (" + brothers + ")");
+        PlayerStealthCombat combat = player.GetComponent<PlayerStealthCombat>();
+        if (brother != null && combat != null)
+        {
+            Teleport(player, (Vector2)brother.transform.position - brother.FacingDirection.normalized * 0.8f);
+            yield return 0.3f;
+            Check(!combat.TryStealthTakedown(), "брата на церемонії вбити не можна");
+        }
+
+        PlayerHealth health = player.GetComponent<PlayerHealth>();
+        if (!Check(health != null, "на гравці є PlayerHealth")) yield break;
+        health.maxHits = 99;   // щоб атаки Наставника не завадили перевірці
+
+        encounter.overridePath = true;
+        encounter.testPath = path;
+        encounter.dialogue.autoPlay = true;
+        encounter.dialogue.autoChoice = choice;
+
+        // Каїн підходить до Наставника
+        Teleport(player, (Vector2)encounter.leader.transform.position + Vector2.down * (encounter.triggerDistance - 1f));
+        yield return 1.5f;
+        if (!Check(encounter.CurrentStage != BossEncounter.Stage.Waiting, "розмова почалася, коли Каїн підійшов")) yield break;
+
+        bool fight = !(path == StoryPathType.Cult && choice == 0);
+        if (fight)
+        {
+            float waited = 0f;
+            while (encounter.CurrentStage != BossEncounter.Stage.Fighting && waited < 15f)
+            {
+                yield return 0.25f;
+                waited += 0.25f;
+            }
+            if (!Check(encounter.CurrentStage == BossEncounter.Stage.Fighting, "після розмови почався бій")) yield break;
+            PlayerController pc = player.GetComponent<PlayerController>();
+            Check(pc == null || !pc.IsControlLocked, "у бою гравець керує Каїном");
+            Check(CultLeaderBoss.Active == encounter.boss, "Наставник у бою");
+
+            int before = health.HitsLeft;
+            health.TakeHit(encounter.leader.transform.position);
+            Check(health.HitsLeft == before - 1, "влучання по Каїну рахується (" + before + " → " + health.HitsLeft + ")");
+
+            int hits = 0;
+            for (int i = 0; i < 80 && !encounter.boss.IsDefeated; i++)
+            {
+                int hp = encounter.boss.Health;
+                encounter.boss.TakeHit(player.transform.position);
+                if (encounter.boss.Health < hp) hits++;
+                yield return 0.05f;
+            }
+            Check(encounter.boss.IsDefeated, "Наставник упав після " + hits + " ударів (треба " + encounter.boss.maxHealth + ")");
+        }
+        else
+        {
+            Info("шлях культу: Каїн приймає звільнення без бою");
+        }
+
+        yield return WaitForScene("Final", 25f);
+        if (!Check(SceneManager.GetActiveScene().name == "Final", "фінал → сцена Final")) yield break;
+        yield return 2f;
+        SlideshowEndingController ending = Object.FindFirstObjectByType<SlideshowEndingController>();
+        if (Check(ending != null, "у Final є SlideshowEndingController"))
+        {
+            Check(ending.IsPlaying, "кінцівка показується");
+            Check(ending.LastEnding == expected, "кінцівка " + expected + " (показано " + ending.LastEnding + ")");
+        }
     }
 
     // Ворог помічає гравця → через reactionTime б'є → смерть гравця

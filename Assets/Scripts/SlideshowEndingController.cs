@@ -67,17 +67,30 @@ public class SlideshowEndingController : SlideshowBase
     // Почати кінцівку за поточним прогресом гравця
     public void TriggerEnding()
     {
-        GetProgress(out int kills, out int total, out bool leaderKilled);
+        GetProgress(out int kills, out int total, out bool leaderKilled, out int forced);
+        if (forced >= 0 && Enum.IsDefined(typeof(EndingType), forced))
+        {
+            // Кінцівку вже обрано в розмові з Наставником (BossEncounter)
+            Debug.Log("Кінцівка: " + (EndingType)forced + " (обрано у фіналі; вбито " + kills + " з " + total + ").");
+            PlayEnding((EndingType)forced);
+            return;
+        }
         TriggerEnding(kills, total, leaderKilled);
     }
 
     public void TriggerEnding(int kills, int total, bool leaderKilled)
     {
-        LastEnding = EvaluateEnding(kills, total, leaderKilled, lowKillPercent, highKillPercent);
-        EndingRoute route = GetRoute(LastEnding);
-
-        Debug.Log("Кінцівка: " + LastEnding + " (вбито " + kills + " з " + total
+        EndingType ending = EvaluateEnding(kills, total, leaderKilled, lowKillPercent, highKillPercent);
+        Debug.Log("Кінцівка: " + ending + " (вбито " + kills + " з " + total
             + ", " + KillPercent(kills, total).ToString("0") + "%, лідер " + (leaderKilled ? "убитий" : "живий") + ").");
+        PlayEnding(ending);
+    }
+
+    // Показати конкретну кінцівку
+    public void PlayEnding(EndingType ending)
+    {
+        LastEnding = ending;
+        EndingRoute route = GetRoute(LastEnding);
 
         // Під час кінцівки гра стоїть (заставка працює в реальному часі)
         Time.timeScale = 0f;
@@ -139,8 +152,9 @@ public class SlideshowEndingController : SlideshowBase
 
     // Прогрес береться (по черзі): із SaveManager у цій сцені → з даних переходу
     // (EndingTrigger / RoomTransitionTrigger) → з файлу збереження.
-    private static void GetProgress(out int kills, out int total, out bool leaderKilled)
+    private static void GetProgress(out int kills, out int total, out bool leaderKilled, out int forced)
     {
+        forced = -1;
         if (SaveManager.Instance != null)
         {
             kills = SaveManager.Instance.killedEnemies;
@@ -161,6 +175,7 @@ public class SlideshowEndingController : SlideshowBase
             kills = Mathf.Max(data.killCount, data.killedEnemyIDs != null ? data.killedEnemyIDs.Count : 0);
             total = Mathf.Max(data.totalEnemiesCount, data.knownEnemyIDs != null ? data.knownEnemyIDs.Count : 0);
             leaderKilled = data.cultLeaderKilled;
+            forced = data.forcedEnding;
             return;
         }
 

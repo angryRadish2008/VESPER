@@ -21,6 +21,10 @@ public class SpumEnemyVisuals : MonoBehaviour
     [SerializeField] private string deathTriggerName = "4_Death";
     [Tooltip("Bool, який тримає ворога в стані смерті (у SPUM — isDeath). Можна лишити порожнім")]
     [SerializeField] private string deathBoolName = "isDeath";
+    [Tooltip("Тригер реакції на удар (у SPUM — 3_Damaged)")]
+    [SerializeField] private string hurtTriggerName = "3_Damaged";
+    [Tooltip("Bool оглушення / \"на колінах\" (у SPUM — 5_Debuff)")]
+    [SerializeField] private string stunBoolName = "5_Debuff";
 
     private Vector3 lastPos;
     private float baseScaleX = 1f;
@@ -70,6 +74,8 @@ public class SpumEnemyVisuals : MonoBehaviour
         {
             enemy.OnAttack += PlayAttack;
             enemy.OnDeath += PlayDeath;
+            enemy.OnHurt += PlayHurt;
+            enemy.OnStunChanged += SetStunned;
         }
     }
 
@@ -79,6 +85,8 @@ public class SpumEnemyVisuals : MonoBehaviour
         {
             enemy.OnAttack -= PlayAttack;
             enemy.OnDeath -= PlayDeath;
+            enemy.OnHurt -= PlayHurt;
+            enemy.OnStunChanged -= SetStunned;
         }
     }
 
@@ -122,8 +130,19 @@ public class SpumEnemyVisuals : MonoBehaviour
         AnimatorParams.SetTrigger(spumAnimator, attackTriggerName);
     }
 
+    private void PlayHurt()
+    {
+        AnimatorParams.SetTrigger(spumAnimator, hurtTriggerName);
+    }
+
+    private void SetStunned(bool stunned)
+    {
+        AnimatorParams.SetBool(spumAnimator, stunBoolName, stunned);
+    }
+
     private void PlayDeath()
     {
+        AnimatorParams.SetBool(spumAnimator, stunBoolName, false);
         AnimatorParams.SetBool(spumAnimator, moveBoolParameterName, false);
         AnimatorParams.SetBool(spumAnimator, deathBoolName, true);
         AnimatorParams.SetTrigger(spumAnimator, deathTriggerName);

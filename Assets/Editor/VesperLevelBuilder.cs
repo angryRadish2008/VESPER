@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
@@ -39,6 +40,14 @@ public static class VesperLevelBuilder
     private const string PrefabsRoot = "Assets/Prefabs";
     private const string PrefabsFolder = "Assets/Prefabs/Level";
     private const string EnemyPrefabPath = "Assets/Prefabs/Level/Enemy_Cultist.prefab";
+    // Другий тип культиста ("брат-кат" у масці-черепі) і Наставник — свої SPUM-персонажі
+    private const string MaskedPrefabPath = "Assets/Prefabs/Level/Enemy_Cultist_Masked.prefab";
+    private const string BossPrefabPath = "Assets/Prefabs/Level/Boss_Leader.prefab";
+    private const string MaskedSpumPath = "Assets/SPUM/Resources/Addons/BasicPack/2_Prefab/Skelton/SPUM_20240911215640179.prefab";
+    private const string BossSpumPath = "Assets/SPUM/Resources/Addons/BasicPack/2_Prefab/Skelton/SPUM_20240911223046227.prefab";
+    // Матеріал без освітлення: атаки Наставника світяться в темній залі
+    private const string SpriteUnlitMaterialPath =
+        "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat";
 
     // Матеріал, з яким спрайт гравця освітлюється 2D-світлом (у темряві гравця не видно без ліхтаря)
     private const string SpriteLitMaterialPath =
@@ -75,9 +84,19 @@ public static class VesperLevelBuilder
     private const int FloorPropSortingOrder = -80;  // плями, кола, книжки на підлозі
     private const int VisionConeSortingOrder = -70; // конус зору ворога лежить на підлозі
     private const int VisualSortingOrder = 5;       // важелі, записки, ключі — завжди видно
+    private const int OverheadSortingOrder = 60;    // колони "над головою": Каїн проходить під ними
     private const int FrontSortingOrder = 100;      // верх стін над усім
 
     private const string GeneratedRootName = "Generated_Level";
+
+    // "Брат-кат" (другий тип культиста): бачить далі, швидше біжить, швидше реагує, але патрулює повільніше
+    private const float MaskedVisionScale = 1.15f;
+    private const float MaskedPatrolSpeed = 1.7f;
+    private const float MaskedChaseSpeed = 3.6f;
+    private const float MaskedReactionTime = 0.8f;
+    // Наставник: більший за братів
+    private const float BossVisualScale = 1.35f;
+    private const float BossTriggerDistance = 6f;
 
     // ------------------------------------------------------------------
     // Дані актів
@@ -131,9 +150,9 @@ public static class VesperLevelBuilder
                 {
                     number = 3, scenePath = Level3Scene, layout = "act3", nextScene = "",
                     actTitle = "Акт III. Велика зала",
-                    objective = "Підійди до вівтаря. Там на тебе чекають.",
+                    objective = "Брати вишикувалися вздовж проходу. Наставник чекає біля вівтаря.",
                     distortion = 1f, doorRule = DoorRule.None,
-                    waitTimes = new Dictionary<char, float> { { '1', 0f }, { '2', 0f }, { '3', 2f }, { '4', 2f } }
+                    waitTimes = new Dictionary<char, float>()
                 };
         }
     }
@@ -156,7 +175,10 @@ public static class VesperLevelBuilder
         public RectData[] colliders;
         public PropData[] props;
         public LightData[] lights;
+        public AreaData arena;     // зала бою з Наставником (лише акт III)
     }
+
+    [System.Serializable] private class AreaData { public float x; public float y; public float w; public float h; }
 
     [System.Serializable] private class FacingData { public string enemy; public float x; public float y; }
     [System.Serializable] private class IdCell { public int x; public int y; public string id; }
@@ -285,16 +307,141 @@ public static class VesperLevelBuilder
     // ------------------------------------------------------------------
     private static void EnsurePrefabs()
     {
-        if (AssetDatabase.LoadAssetAtPath<GameObject>(EnemyPrefabPath) != null) return;
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(EnemyPrefabPath) == null)
+        {
+            EnsureFolder(PrefabsRoot);
+            EnsureFolder(PrefabsFolder);
 
-        EnsureFolder(PrefabsRoot);
-        EnsureFolder(PrefabsFolder);
+            Scene scene = EditorSceneManager.OpenScene(TemplateScene, OpenSceneMode.Single);
+            CreateEnemyPrefab(scene);
 
-        Scene scene = EditorSceneManager.OpenScene(TemplateScene, OpenSceneMode.Single);
-        CreateEnemyPrefab(scene);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
 
+        // Скіни перебудовуються щоразу (той самий файл — посилання в сценах не ламаються)
+        CreateSkinPrefab(MaskedPrefabPath, MaskedSpumPath, 1f, ConfigureMaskedCultist);
+        CreateSkinPrefab(BossPrefabPath, BossSpumPath, BossVisualScale, ConfigureBoss);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+    }
+
+    // Копія префаба культиста з іншим SPUM-персонажем усередині
+    private static void CreateSkinPrefab(string path, string spumPath, float visualScale,
+                                         System.Action<GameObject> configure)
+    {
+        GameObject spum = AssetDatabase.LoadAssetAtPath<GameObject>(spumPath);
+        if (spum == null)
+        {
+            Debug.LogWarning("Vesper: не знайдено SPUM-персонажа " + spumPath + " — префаб " + path + " не створено.");
+            return;
+        }
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(EnemyPrefabPath) == null) return;
+
+        GameObject root = PrefabUtility.LoadPrefabContents(EnemyPrefabPath);
+        try
+        {
+            // Старий персонаж — дочірній об'єкт з Animator і найбільшою кількістю спрайтів (тіло, руки, зброя)
+            Vector3 localPos = new Vector3(0f, -0.045f, 0f);
+            Vector3 localScale = Vector3.one * 0.2f;
+            Quaternion localRot = Quaternion.identity;
+            int sibling = 0;
+            Transform oldVisual = null;
+            int mostParts = 0;
+            foreach (Transform child in root.transform)
+            {
+                if (child.GetComponent<FieldOfView>() != null) continue;
+                if (child.GetComponentInChildren<Animator>(true) == null) continue;
+                int parts = child.GetComponentsInChildren<SpriteRenderer>(true).Length;
+                if (parts > mostParts)
+                {
+                    mostParts = parts;
+                    oldVisual = child;
+                }
+            }
+            if (oldVisual != null)
+            {
+                localPos = oldVisual.localPosition;
+                localScale = oldVisual.localScale;
+                localRot = oldVisual.localRotation;
+                sibling = oldVisual.GetSiblingIndex();
+                Object.DestroyImmediate(oldVisual.gameObject);
+            }
+
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(spum, root.transform);
+            visual.name = spum.name;
+            visual.transform.localPosition = localPos;
+            visual.transform.localRotation = localRot;
+            visual.transform.localScale = new Vector3(Mathf.Abs(localScale.x), localScale.y, localScale.z) * visualScale;
+            visual.transform.SetSiblingIndex(sibling);
+            SetLayerRecursively(visual, root.layer);
+
+            // Посилання на старий аніматор більше не дійсні — SpumEnemyVisuals знайде новий сам
+            foreach (SpumEnemyVisuals v in root.GetComponentsInChildren<SpumEnemyVisuals>(true))
+            {
+                SerializedObject so = new SerializedObject(v);
+                so.FindProperty("spumAnimator").objectReferenceValue = null;
+                so.FindProperty("visualRoot").objectReferenceValue = null;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            configure(root);
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Debug.Log("Vesper: префаб " + path + " (" + spum.name + ").");
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    private static void SetLayerRecursively(GameObject go, int layer)
+    {
+        go.layer = layer;
+        foreach (Transform child in go.transform) SetLayerRecursively(child.gameObject, layer);
+    }
+
+    // "Брат-кат": бачить далі, швидше біжить і реагує, але ходить повільніше
+    private static void ConfigureMaskedCultist(GameObject root)
+    {
+        EnemyAi ai = root.GetComponent<EnemyAi>();
+        if (ai == null) return;
+        ai.patrolSpeed = MaskedPatrolSpeed;
+        ai.chaseSpeed = MaskedChaseSpeed;
+        ai.reactionTime = MaskedReactionTime;
+        ai.loseSightDistance *= 1.3f;
+
+        FieldOfView fov = root.GetComponentInChildren<FieldOfView>(true);
+        if (fov != null)
+        {
+            Transform t = fov.transform;
+            t.localScale = new Vector3(t.localScale.x * MaskedVisionScale, t.localScale.y * MaskedVisionScale, t.localScale.z);
+            t.localPosition = new Vector3(t.localPosition.x * MaskedVisionScale, t.localPosition.y * MaskedVisionScale, t.localPosition.z);
+        }
+    }
+
+    // Наставник: без конуса зору, не вбивається клавішею E до бою, має бойову поведінку
+    private static void ConfigureBoss(GameObject root)
+    {
+        EnemyAi ai = root.GetComponent<EnemyAi>();
+        if (ai != null)
+        {
+            ai.isCultLeader = true;
+            ai.passive = true;
+            ai.canBeTakenDown = false;
+            ai.corpseDisappearDelay = -1f;
+        }
+        FieldOfView fov = root.GetComponentInChildren<FieldOfView>(true);
+        if (fov != null) Object.DestroyImmediate(fov.gameObject);
+
+        CultLeaderBoss boss = root.GetComponent<CultLeaderBoss>();
+        if (boss == null) boss = root.AddComponent<CultLeaderBoss>();
+        boss.circleSprite = VesperContentTools.LoadSprite("fx_circle");
+        boss.orbSprite = VesperContentTools.LoadSprite("fx_orb");
+        boss.effectMaterial = AssetDatabase.LoadAssetAtPath<Material>(SpriteUnlitMaterialPath);
+        if (boss.effectMaterial == null)
+            Debug.LogWarning("Vesper: не знайдено " + SpriteUnlitMaterialPath + " — атаки Наставника будуть темніші.");
+        boss.wallMask = 1 << ObstaclesLayer();
     }
 
     private static void EnsureFolder(string path)
@@ -389,6 +536,7 @@ public static class VesperLevelBuilder
         public List<SpriteRenderer> doorRenderers = new List<SpriteRenderer>();
         public bool hasAltarProp;
         public EnemyAi leader;
+        public int brothers;
         public GameObject gameOverPanel;
         public PlayerController playerController;
         public Transform environmentGroup, propsGroup, enemiesGroup, waypointsGroup, interactablesGroup,
@@ -501,6 +649,7 @@ public static class VesperLevelBuilder
         string summary = "Акт " + spec.number + " зібрано: ворогів " + ctx.enemies + ", важелів " + ctx.levers +
                          ", записок " + ctx.notes + ", думок " + ctx.thoughts + ", схованок " + ctx.hidings +
                          ", батарейок " + ctx.batteries + ", дверей " + ctx.doors + ", виходів " + ctx.exits +
+                         (ctx.brothers > 0 ? ", братів на церемонії " + ctx.brothers : "") +
                          ", предметів " + ctx.props + ", світильників " + ctx.lights + ".";
         Debug.Log("Vesper: " + summary);
         return summary;
@@ -650,6 +799,11 @@ public static class VesperLevelBuilder
             {
                 case "wall": sr.sortingOrder = WallPropSortingOrder; break;
                 case "floor": sr.sortingOrder = FloorPropSortingOrder; break;
+                case "overhead":
+                    // Над персонажами, без колізії; коли Каїн під ним — стає напівпрозорим
+                    sr.sortingOrder = OverheadSortingOrder;
+                    sr.gameObject.AddComponent<OverheadFade>();
+                    break;
                 default:
                     // Стоїть на підлозі: гравець заходить за предмет, коли він вище (північніше)
                     sr.sortingOrder = ctx.playerSortingOrder;
@@ -850,6 +1004,10 @@ public static class VesperLevelBuilder
             Debug.LogError("Vesper: немає префаба ворога " + EnemyPrefabPath);
             return;
         }
+        // Другий тип культиста (у масці-черепі). Немає — усі однакові
+        GameObject masked = AssetDatabase.LoadAssetAtPath<GameObject>(MaskedPrefabPath);
+        if (masked == null) masked = prefab;
+        GameObject bossPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BossPrefabPath);
 
         for (int d = 1; d <= 9; d++)
         {
@@ -865,7 +1023,9 @@ public static class VesperLevelBuilder
 
             if (route.Count >= 3) route = SortIntoLoop(route);
 
-            GameObject go = SpawnEnemy(prefab, ctx, "Cultist_" + digit, start);
+            // Парні номери — "брати-кати" в масках, непарні — звичайні послушники
+            bool isMasked = d % 2 == 0;
+            GameObject go = SpawnEnemy(isMasked ? masked : prefab, ctx, (isMasked ? "Executioner_" : "Cultist_") + digit, start);
             EnemyAi ai = go.GetComponent<EnemyAi>();
 
             Transform[] points = new Transform[0];
@@ -909,17 +1069,18 @@ public static class VesperLevelBuilder
             ctx.enemies++;
         }
 
-        // Глава культу
+        // Глава культу — окремий персонаж зі своїм боєм (CultLeaderBoss)
         List<Vector2Int> leaders = FindChars(ctx, 'C');
         if (leaders.Count > 0)
         {
             Vector3 pos = WorldOf(ctx, leaders[0].x, leaders[0].y);
-            GameObject go = SpawnEnemy(prefab, ctx, "CultLeader", pos);
-            go.transform.localScale = go.transform.localScale * 1.15f;
+            GameObject go = SpawnEnemy(bossPrefab != null ? bossPrefab : prefab, ctx, "CultLeader", pos);
+            if (bossPrefab == null) go.transform.localScale = go.transform.localScale * 1.15f;
 
             EnemyAi ai = go.GetComponent<EnemyAi>();
             ai.isCultLeader = true;
             ai.passive = true;
+            ai.canBeTakenDown = false;
             ai.enemyID = ctx.sceneName + "_leader";
             ai.waypoints = new Transform[0];
             ai.startFacing = Vector2.down;
@@ -929,13 +1090,29 @@ public static class VesperLevelBuilder
             ai.extraReactionAtFullFaith = 0.5f;
             EditorUtility.SetDirty(ai);
 
-            foreach (SpriteRenderer sr in go.GetComponentsInChildren<SpriteRenderer>(true))
-            {
-                Color c = sr.color;
-                sr.color = new Color(c.r, c.g * 0.85f, c.b * 0.85f, c.a);
-            }
             ctx.leader = ai;
             ctx.enemies++;
+        }
+
+        // Учасники церемонії (акт III): стоять уздовж доріжки, дивляться на прохід, їх не можна вбити
+        List<Vector2Int> brothers = FindChars(ctx, 'S');
+        float aisleX = leaders.Count > 0 ? WorldOf(ctx, leaders[0].x, leaders[0].y).x : 0f;
+        for (int i = 0; i < brothers.Count; i++)
+        {
+            Vector3 pos = WorldOf(ctx, brothers[i].x, brothers[i].y);
+            bool isMasked = (brothers[i].y / 3) % 2 == 0;
+            GameObject go = SpawnEnemy(isMasked ? masked : prefab, ctx, "Brother_" + (i + 1), pos);
+            EnemyAi ai = go.GetComponent<EnemyAi>();
+            ai.ceremonial = true;
+            ai.passive = true;
+            ai.canBeTakenDown = false;
+            ai.enemyID = ctx.sceneName + "_brother_" + (i + 1);
+            ai.waypoints = new Transform[0];
+            ai.startFacing = new Vector2(pos.x < aisleX ? 1f : -1f, 0f);
+            ai.GameOverPanel = ctx.gameOverPanel;
+            ai.playerController = ctx.playerController;
+            EditorUtility.SetDirty(ai);
+            ctx.brothers++;
         }
     }
 
@@ -947,13 +1124,23 @@ public static class VesperLevelBuilder
         go.transform.position = new Vector3(pos.x, pos.y, go.transform.position.z);
         go.name = name;
 
-        // Ворог сортується разом з гравцем і предметами (за висотою), а конус зору лежить на підлозі
+        ApplyEnemySorting(go, ctx.playerSortingOrder);
+        return go;
+    }
+
+    // Ворог сортується разом з гравцем і предметами (за висотою), а конус зору лежить на підлозі.
+    // Частини SPUM-персонажа (тіло, руки, зброя) мають власний порядок усередині Sorting Group —
+    // його не чіпаємо, міняємо лише порядок самої групи.
+    private static void ApplyEnemySorting(GameObject go, int order)
+    {
+        SortingGroup[] groups = go.GetComponentsInChildren<SortingGroup>(true);
+        foreach (SortingGroup g in groups) g.sortingOrder = order;
+
         foreach (SpriteRenderer sr in go.GetComponentsInChildren<SpriteRenderer>(true))
         {
-            bool cone = sr.GetComponent<FieldOfView>() != null;
-            sr.sortingOrder = cone ? VisionConeSortingOrder : ctx.playerSortingOrder;
+            if (sr.GetComponent<FieldOfView>() != null) sr.sortingOrder = VisionConeSortingOrder;
+            else if (groups.Length == 0 || sr.gameObject == go) sr.sortingOrder = order;
         }
-        return go;
     }
 
     // Сортуємо точки за кутом навколо центру — з кутів виходить замкнений маршрут
@@ -1366,6 +1553,14 @@ public static class VesperLevelBuilder
         if (altars.Count == 0) return;
 
         Vector3 pos = WorldOf(ctx, altars[0].x, altars[0].y);
+
+        // Є Наставник з боєм — фінал через розмову і бій (BossEncounter), а не через тригер вівтаря
+        if (ctx.leader != null && ctx.leader.GetComponent<CultLeaderBoss>() != null)
+        {
+            BuildBossEncounter(ctx, pos);
+            return;
+        }
+
         GameObject go = new GameObject("Altar");
         Undo.RegisterCreatedObjectUndo(go, "Vesper: Altar");
         go.transform.SetParent(ctx.interactablesGroup, false);
@@ -1397,6 +1592,67 @@ public static class VesperLevelBuilder
         solid.isTrigger = false;
         solid.size = new Vector2(2.8f, 1f);
         solid.offset = new Vector2(0f, -0.2f);
+    }
+
+    // Фінал: розмова з Наставником, бій, вибір → кінцівка
+    private static void BuildBossEncounter(BuildContext ctx, Vector3 altarPos)
+    {
+        GameObject go = new GameObject("BossEncounter");
+        Undo.RegisterCreatedObjectUndo(go, "Vesper: BossEncounter");
+        go.transform.SetParent(ctx.interactablesGroup, false);
+        go.transform.position = altarPos;
+
+        GameObject altarPoint = new GameObject("AltarPoint");
+        altarPoint.transform.SetParent(go.transform, false);
+        altarPoint.transform.position = altarPos;
+
+        // Кінцівку запускає сам BossEncounter — тригер і "смерть лідера" тут вимкнені
+        EndingTrigger et = go.AddComponent<EndingTrigger>();
+        et.endingSceneName = "Final";
+        et.cultLeader = null;
+        et.triggerOnEnter = false;
+        et.requireInteract = false;
+
+        CameraFocus focus = go.AddComponent<CameraFocus>();
+        focus.cinemachineCamera = FindCinemachineCamera();
+
+        BossEncounter encounter = go.AddComponent<BossEncounter>();
+        encounter.leader = ctx.leader;
+        encounter.boss = ctx.leader.GetComponent<CultLeaderBoss>();
+        encounter.endingTrigger = et;
+        encounter.cameraFocus = focus;
+        encounter.altarPoint = altarPoint.transform;
+        encounter.triggerDistance = BossTriggerDistance;
+
+        AreaData a = ctx.data.arena;
+        if (a != null && a.w > 0f && a.h > 0f)
+        {
+            Vector3 min = WorldPoint(ctx, a.x, a.y + a.h);
+            Vector3 max = WorldPoint(ctx, a.x + a.w, a.y);
+            encounter.arenaCenter = (min + max) * 0.5f;
+            encounter.arenaSize = new Vector2(max.x - min.x, max.y - min.y);
+        }
+        else
+        {
+            encounter.arenaCenter = ctx.leader.transform.position + Vector3.down * 2f;
+            encounter.arenaSize = new Vector2(16f, 9f);
+        }
+        EditorUtility.SetDirty(encounter);
+
+        // Здоров'я Каїна для бою
+        GameObject player = FindPlayer();
+        if (player != null && player.GetComponent<PlayerHealth>() == null) Undo.AddComponent<PlayerHealth>(player);
+    }
+
+    // Віртуальна камера Cinemachine у сцені (шукаємо за назвою типу — без залежності від пакета)
+    private static Behaviour FindCinemachineCamera()
+    {
+        foreach (Behaviour b in Object.FindObjectsByType<Behaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            string n = b.GetType().Name;
+            if (n == "CinemachineCamera" || n == "CinemachineVirtualCamera") return b;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------

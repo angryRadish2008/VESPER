@@ -16,7 +16,7 @@ Logic symbols (same as the old ASCII maps):
   P player start      1-9 cultists       a-i their patrol points     C cult leader
   L lever             K key              N note                      T thought zone
   H hiding spot       B battery          D locked door cells         X exit to next scene
-  A altar (ending)
+  A altar (ending)     S ceremonial cultist (act III: stands still, faces the aisle, cannot be killed)
 """
 import json
 import math
@@ -125,6 +125,7 @@ class Level:
         self.hiding_sprite = "crates_wide"   # what a hiding spot (H) looks like in this act
         self.facings = {}                     # cultist digit -> (dx, dy) when he has no patrol route
         self.ids = {}                         # (x, y) of a note / thought -> its text id
+        self.arena = None                     # boss fight area (x0, y0, x1, y1) in cells, act III
 
     # --- terrain ---
     def carve(self, x0, y0, x1, y1, floor=None):
@@ -174,10 +175,12 @@ class Level:
             self.put(ch, x, y)
 
     # --- dressing ---
-    def prop(self, name, x, y, flip=False):
+    def prop(self, name, x, y, flip=False, layer=None):
         """Bottom-centre of the sprite at cell coords (x, y) = bottom edge of cell row y-1... i.e.
-        x, y are in cells measured from the map's top-left corner (floats allowed)."""
-        self.props.append({"sprite": name, "x": float(x), "y": float(y), "flip": bool(flip)})
+        x, y are in cells measured from the map's top-left corner (floats allowed).
+        layer: override PROP_INFO's layer. "overhead" = drawn above the characters, no collider
+        (the player walks under it, e.g. corridor columns)."""
+        self.props.append({"sprite": name, "x": float(x), "y": float(y), "flip": bool(flip), "layer": layer})
 
     def light(self, x, y, radius, intensity, color, flicker=False, kind="point"):
         self.lights.append({"x": float(x), "y": float(y), "radius": float(radius), "intensity": float(intensity),
@@ -354,7 +357,8 @@ RF_PROPS = {
 }
 
 # How each prop behaves in the game.
-#   layer: wall (hangs on a wall face), floor (flat decal), object (stands on the floor, sorted by Y)
+#   layer: wall (hangs on a wall face), floor (flat decal), object (stands on the floor, sorted by Y);
+#          a placement can override it with "overhead" (above the characters, no collider)
 #   solid: collider (width, height) in cells at the bottom of the sprite, or None
 #   light: (dy above the bottom in cells, radius, intensity, (r, g, b), flicker)
 WARM, FIRE, CANDLE, COLD = (1.0, 0.72, 0.42), (1.0, 0.55, 0.25), (1.0, 0.8, 0.5), (0.55, 0.65, 1.0)
@@ -438,6 +442,16 @@ def export_rf_props():
 _prop_cache = {}
 
 
+def prop_info(p):
+    """PROP_INFO entry with the per-placement layer override applied."""
+    layer, solid, light = PROP_INFO[p["sprite"]]
+    if p.get("layer"):
+        layer = p["layer"]
+        if layer == "overhead":
+            solid = None
+    return layer, solid, light
+
+
 def prop_image(name):
     if name not in _prop_cache:
         for folder in (PROPS_DIR, SPRITES_DIR):
@@ -503,7 +517,7 @@ def logic_rows(level):
 def prop_records(level):
     out = []
     for p in level.props:
-        layer, solid, light = PROP_INFO[p["sprite"]]
+        layer, solid, light = prop_info(p)
         img = prop_image(p["sprite"])
         rec = {"sprite": p["sprite"], "folder": prop_folder(p["sprite"]), "x": p["x"], "y": p["y"],
                "flip": p["flip"], "layer": layer, "width": img.shape[1] / T, "height": img.shape[0] / T}
@@ -558,7 +572,7 @@ def line_clear(level, a, b):
             if not level.is_floor(int(math.floor(x + ox)), int(math.floor(y + oy))):
                 return False
         for p in level.props:
-            info = PROP_INFO[p["sprite"]]
+            info = prop_info(p)
             if info[1]:
                 w, h = info[1]
                 if abs(x - p["x"]) < w / 2 + 0.35 and p["y"] - h - 0.35 < y < p["y"] + 0.35:
@@ -569,17 +583,20 @@ def line_clear(level, a, b):
 def compose_preview(level, back, front, props, lit):
     W, H = back.shape[1], back.shape[0]
     img = back.copy()
-    order = {"wall": 0, "floor": 1, "object": 2}
+    order = {"wall": 0, "floor": 1, "object": 2, "overhead": 3}
     for p in sorted(props, key=lambda r: (order[r["layer"]], r["y"])):
-        if p["layer"] == "object":
+        if p["layer"] in ("object", "overhead"):
             continue
         draw_prop(img, p)
     for p in sorted([r for r in props if r["layer"] == "object"], key=lambda r: r["y"]):
         draw_prop(img, p)
+    # overhead pieces (corridor columns) are drawn above the characters
+    for p in sorted([r for r in props if r["layer"] == "overhead"], key=lambda r: r["y"]):
+        draw_prop(img, p)
     # gameplay markers
     marks = {"P": (80, 220, 255), "L": (255, 200, 40), "K": (255, 230, 60), "N": (235, 235, 210), "T": (180, 120, 255),
              "H": (60, 200, 120), "B": (90, 255, 140), "D": (255, 120, 40), "X": (255, 60, 220), "A": (255, 40, 40),
-             "C": (255, 0, 0)}
+             "C": (255, 0, 0), "S": (200, 120, 255)}
     pil = Image.fromarray(img, "RGBA")
     d = ImageDraw.Draw(pil)
     for y in range(level.h):
@@ -662,6 +679,9 @@ def write_level(level, number):
         "props": props,
         "lights": level.lights,
     }
+    if level.arena:
+        x0, y0, x1, y1 = level.arena
+        data["arena"] = {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
     with open(os.path.join(OUT_DIR, "act%d.json" % number), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     flat = compose_preview(level, back, front, props, lit=False)

@@ -43,8 +43,13 @@ public class EnemyAi : MonoBehaviour
     public float reactionTime = 1.0f;
     [Tooltip("Додаткові секунди реакції при FaithLevel = 100 (шлях культу). 0 — вимкнено")]
     public float extraReactionAtFullFaith = 0.5f;
-    [Tooltip("Не помічає гравця і не нападає (глава культу чекає на Каїна). Убити його можна лише зі спини")]
+    [Tooltip("Не помічає гравця і не нападає (глава культу чекає на Каїна)")]
     public bool passive = false;
+    [Tooltip("Учасник церемонії (акт III): стоїть на місці, не помічає і не нападає, його не можна вбити, " +
+             "і він не рахується у відсотку вбивств. Повертає голову до Каїна, коли той проходить поруч")]
+    public bool ceremonial = false;
+    [Tooltip("З якої відстані учасник церемонії дивиться на Каїна")]
+    public float ceremonialLookDistance = 3.5f;
     public float detectionTimer = 0f;
     [Tooltip("На якій відстані ворог губить гравця під час погоні")]
     public float loseSightDistance = 5f;
@@ -71,6 +76,8 @@ public class EnemyAi : MonoBehaviour
     public string enemyID;
     [Tooltip("Позначте, якщо це глава культу (впливає на кінцівку)")]
     public bool isCultLeader = false;
+    [Tooltip("Зніміть, щоб ворога не можна було вбити клавішею E (учасники церемонії, Наставник до бою)")]
+    public bool canBeTakenDown = true;
 
     [Header("Тіло після смерті")]
     [Tooltip("Через скільки секунд після смерті тіло зникає. -1 — тіло лишається лежати")]
@@ -86,6 +93,8 @@ public class EnemyAi : MonoBehaviour
     // Події для анімації (їх слухає SpumEnemyVisuals)
     public event Action OnAttack;
     public event Action OnDeath;
+    public event Action OnHurt;
+    public event Action<bool> OnStunChanged;
 
     private Vector2 desiredFacing = Vector2.right;
     private Transform playerTransform;
@@ -124,8 +133,8 @@ public class EnemyAi : MonoBehaviour
         {
             FacingDirection = startFacing.normalized;
         }
-        // Пасивний ворог (глава культу) нікого не шукає — конус зору не потрібен
-        if (passive && fieldOfView != null)
+        // Пасивний ворог (глава культу) і учасник церемонії нікого не шукають — конус зору не потрібен
+        if ((passive || ceremonial) && fieldOfView != null)
         {
             fieldOfView.gameObject.SetActive(false);
         }
@@ -146,6 +155,14 @@ public class EnemyAi : MonoBehaviour
 
         WarnIfDuplicateID();
 
+        if (ceremonial)
+        {
+            // Учасник церемонії не рахується у відсотку вбивств
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null) playerTransform = player.transform;
+            return;
+        }
+
         if (SaveManager.Instance != null)
         {
             // Ворог убитий у збереженій грі — прибираємо його зі сцени
@@ -164,6 +181,13 @@ public class EnemyAi : MonoBehaviour
 
     void Update()
     {
+        if (ceremonial)
+        {
+            CeremonialLook();
+            TurnTowardsDesiredFacing();
+            return;
+        }
+
         switch (currentState)
         {
             case AIState.Patrolling:
@@ -245,12 +269,49 @@ public class EnemyAi : MonoBehaviour
         FacingDirection = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
     }
 
+    // Учасник церемонії дивиться на Каїна, коли той поруч, інакше — на прохід
+    private void CeremonialLook()
+    {
+        if (playerTransform != null
+            && Vector2.Distance(transform.position, playerTransform.position) <= ceremonialLookDistance)
+        {
+            LookAt(playerTransform.position);
+        }
+        else if (startFacing.sqrMagnitude > 0.0001f)
+        {
+            desiredFacing = startFacing.normalized;
+        }
+    }
+
+    // Повернутися до точки (для сценок і бою з Наставником)
+    public void FaceTowards(Vector2 point)
+    {
+        LookAt(point);
+    }
+
+    // Анімації для бою з Наставником (CultLeaderBoss)
+    public void PlayAttackAnimation()
+    {
+        OnAttack?.Invoke();
+    }
+
+    public void PlayHurtAnimation()
+    {
+        OnHurt?.Invoke();
+    }
+
+    // Оглушений / стоїть на колінах
+    public void SetStunned(bool stunned)
+    {
+        OnStunChanged?.Invoke(stunned);
+    }
+
     // ───────────── Виявлення гравця ─────────────
 
     // Викликає FieldOfView, поки гравець у конусі зору
     public void SeePlayer(Transform player)
     {
-        if (passive) return;
+        if (passive || ceremonial) return;
         if (currentState != AIState.Patrolling && currentState != AIState.Suspicious) return;
         if (IsPlayerDead(player)) return;
 
@@ -410,6 +471,7 @@ public class EnemyAi : MonoBehaviour
     // Чи можна зараз убити цього ворога з позиції attackerPosition
     public bool CanBeTakenDown(Vector2 attackerPosition)
     {
+        if (!canBeTakenDown || ceremonial) return false;
         switch (currentState)
         {
             case AIState.Patrolling:

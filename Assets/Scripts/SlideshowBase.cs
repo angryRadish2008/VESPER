@@ -46,6 +46,18 @@ public abstract class SlideshowBase : MonoBehaviour
     public AudioSource audioSource;
     public KeyCode skipKey = KeyCode.Escape;
 
+    [Header("Підказка \"Натисніть будь-де\"")]
+    [Tooltip("Текст угорі екрана, який слабо мерехтить. Порожньо — без підказки")]
+    public TMP_Text continueHint;
+    public string continueHintText = "Натисніть будь-де, щоб продовжити";
+    [Tooltip("Сховати підказку після першого натискання (інакше вона з'являється на кожному слайді)")]
+    public bool hideHintAfterFirstClick = true;
+    [Tooltip("Швидкість мерехтіння")]
+    public float hintBlinkSpeed = 2.5f;
+    [Range(0f, 1f)]
+    [Tooltip("Найменша прозорість підказки під час мерехтіння")]
+    public float hintMinAlpha = 0.25f;
+
     public bool IsPlaying { get; private set; }
 
     private CutsceneSlide[] activeSlides;
@@ -55,12 +67,14 @@ public abstract class SlideshowBase : MonoBehaviour
     private Coroutine typingCoroutine;
     private Coroutine slideCoroutine;
     private Coroutine framesCoroutine;
+    private bool hintDismissed;
 
     // Викликається, коли заставка закінчилась (або її пропустили) і екран уже чорний
     protected abstract void OnSlideshowFinished();
 
     protected virtual void Update()
     {
+        UpdateHint();
         if (!IsPlaying) return;
 
         if (Input.GetKeyDown(skipKey))
@@ -80,6 +94,8 @@ public abstract class SlideshowBase : MonoBehaviour
         activeSlides = slides ?? Array.Empty<CutsceneSlide>();
         currentSlideIndex = 0;
         IsPlaying = true;
+        hintDismissed = false;
+        if (continueHint != null) continueHint.text = continueHintText;
 
         SetOverlayAlpha(1f);
         ClearSlide();
@@ -97,6 +113,9 @@ public abstract class SlideshowBase : MonoBehaviour
     public void OnAdvanceInput()
     {
         if (!IsPlaying || isTransitioning || activeSlides == null || activeSlides.Length == 0) return;
+
+        // Гравець зрозумів, як гортати — підказка більше не потрібна
+        hintDismissed = true;
 
         if (isTyping)
         {
@@ -160,6 +179,7 @@ public abstract class SlideshowBase : MonoBehaviour
 
         yield return Fade(0f);
         isTransitioning = false;
+        if (!hideHintAfterFirstClick) hintDismissed = false;
 
         if (typingCoroutine != null) StopCoroutine(typingCoroutine);
         typingCoroutine = StartCoroutine(TypeTextRoutine(slide.storyText));
@@ -258,6 +278,23 @@ public abstract class SlideshowBase : MonoBehaviour
         fadeOverlay.color = color;
         // Затемнення не повинно перехоплювати кліки по кнопці "Пропустити"
         fadeOverlay.raycastTarget = false;
+    }
+
+    // Мерехтіння підказки (реальний час, щоб працювало і на паузі)
+    private void UpdateHint()
+    {
+        if (continueHint == null) return;
+        bool visible = IsPlaying && !hintDismissed;
+        if (continueHint.gameObject.activeSelf != visible) continueHint.gameObject.SetActive(visible);
+        if (!visible) return;
+
+        float wave = (Mathf.Sin(Time.unscaledTime * hintBlinkSpeed) + 1f) * 0.5f;
+        float alpha = Mathf.Lerp(hintMinAlpha, 1f, wave);
+        // Поки екран чорний між слайдами, підказка теж темніє
+        if (fadeOverlay != null) alpha *= 1f - fadeOverlay.color.a;
+        Color color = continueHint.color;
+        color.a = alpha;
+        continueHint.color = color;
     }
 
     private void ClearSlide()
